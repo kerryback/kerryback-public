@@ -21,3 +21,9 @@ tutor uses the change from its next reply. General rules go in
 
 Running a tutor needs `ANTHROPIC_API_KEY`. Deploying needs a Railway account (Hobby plan), a domain,
 and a mail service. See the tutor-starter README.
+
+## How the tutors work
+
+[Building a voice tutor](https://tutors.kerryback.com/static/how-tutors-work.html) explains the
+structure of a tutor (the engine, the agent loop, the prompt, the whiteboard and the spreadsheet)
+and the policies behind it, especially which tools to give a tutor.
