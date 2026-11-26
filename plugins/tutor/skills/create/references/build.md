@@ -93,6 +93,8 @@ docstring in `review/script_file.py` and copy
 - Numbers inside an explanation stay there, and must also come from the tools.
 - Keep each topic small enough that the teacher can reorder topics without
   rewriting them.
+- A script in the old free-form layout is converted by the steps in the edit
+  skill's references/later-visits.md, "Converting a script from the old layout".
 
 The engine's shared rules (every number from a tool and on the board,
 formulas read aloud, the opening, the module menu) are in `instructions/`.

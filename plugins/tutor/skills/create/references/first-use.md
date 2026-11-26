@@ -29,12 +29,22 @@ without the review page by topic. This skill's steps need that page.
    update it.
 2. With their go-ahead, run `git -C ~/repos/tutors pull --ff-only`. This
    adds the new files and changes nothing they wrote.
-3. If the pull cannot fast-forward, the user has their own commits or edits
-   in the folder. Stop. Show them `git -C ~/repos/tutors status` and ask how
-   to proceed. Do not merge, rebase, stash or reset on your own: those can
-   change or lose their work.
-4. After the pull, run `scripts/setup.sh` again (it installs any new
+3. Teachers who built tutors with the old plugin have their own commits in
+   the folder, so the pull will often stop. Then explain that their tutors
+   are their own commits and that the update must merge with them. With the
+   user's yes, run `git -C ~/repos/tutors pull --no-rebase`.
+4. If the merge reports a conflict, stop. Run `git -C ~/repos/tutors merge
+   --abort`, which puts the folder back as it was, and ask the user how to
+   proceed. Never stash, reset or rebase: those can change or lose their
+   work.
+5. After the update, run `scripts/setup.sh` again (it installs any new
    packages), then the tests below.
+6. Tell the user what to expect. The shared instructions changed, so each of
+   their own tutors fails its pinned prompt test. This is not a fault. The
+   fix is in the edit skill's references/later-visits.md, "Changing the
+   shared parts": run the evals (say the cost first), then pin the new hash.
+   Tutors that are already live keep the old instructions until they are
+   deployed again. With the user's go-ahead, `scripts/deploy-all.sh` does it.
 
 Install Node with the system's package manager:
 

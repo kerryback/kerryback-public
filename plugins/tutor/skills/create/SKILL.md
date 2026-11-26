@@ -27,7 +27,10 @@ one is a gate: nothing after it happens until the user approves it.
 For a tutor that already exists, use the edit skill (`/tutor:edit`): it previews the tutor
 and applies the teacher's notes.
 
-Read the reference for a stop when you reach it, not before.
+Read the reference for a stop when you reach it, not before. At every visit,
+not only the first, check that `~/repos/tutors/scripts/topics.py` exists. If
+it is missing, the clone is older: follow "An older clone" in
+references/first-use.md.
 
 ## Rules
 
@@ -65,4 +68,4 @@ Read the reference for a stop when you reach it, not before.
 | `engine/`, `instructions/`, `evals/` | Shared by every tutor |
 | `binomial/` | The finished example tutor: copy its patterns |
 | `<tutor>/review.json` | The plan and the code explanations the review page shows |
-| `scripts/` | `setup.sh`, `test.sh`, `review.sh`, `run.sh`, `preview.sh`, `notes.py`, `eval.sh`, `deploy.sh`, `deploy-home.sh`, `deploy-all.sh` (Railway) |
+| `scripts/` | `setup.sh`, `test.sh`, `review.sh`, `run.sh`, `preview.sh`, `notes.py`, `topics.py`, `eval.sh`, `deploy.sh`, `deploy-home.sh`, `deploy-all.sh` (Railway) |

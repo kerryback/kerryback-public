@@ -31,8 +31,9 @@ Say these points, short and direct, in this order:
    next to a finished example, the binomial option pricing tutor.
 4. What they need.
    - To build and try a tutor on their computer: an Anthropic API key in
-     their shell (`ANTHROPIC_API_KEY`). Python and Node are set up by the
-     create skill.
+     their shell (`ANTHROPIC_API_KEY`). The create skill checks that
+     Python is installed (they install it if it is missing) and sets up the
+     rest, Node included.
    - To put tutors online for students: a Railway account (Hobby plan), a
      domain, and a mail service for the sign-in emails. The tutor-starter
      README and `site.toml` explain these. They can build and try tutors

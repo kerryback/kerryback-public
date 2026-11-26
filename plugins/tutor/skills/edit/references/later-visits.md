@@ -34,6 +34,25 @@ and the page never write one file at once. The full steps are in
 5. For every script that changed, update `tests/test_content.py`, run
    `scripts/test.sh <tutor>`, and pin the new prompt hash.
 
+## Converting a script from the old layout
+
+The review page says "not in the topic layout yet. Ask Claude to convert it."
+for a teaching script in the old free-form layout. The layout is in
+../create/references/build.md, "The teaching script layout". Convert one
+module at a time:
+
+1. Split the script into topics: one explanation with its practice.
+2. Move the tool calls and the grading rules to each topic's "For the tutor".
+   Move the worked results to "Example results" and the practice answers to
+   "Practice answer".
+3. Keep the lesson's words. Change only the structure.
+4. Give every topic a non-empty "For the tutor" ("No tools in this topic." if
+   it uses none).
+5. Check that `review/script_file.py` reads the file and writes it back
+   unchanged.
+6. Tag `review.json` with the topic numbers, run `scripts/test.sh <tutor>`, and
+   pin the new prompt hash.
+
 ## Changing the shared parts
 
 `engine/`, `instructions/` and `evals/` are shared by every tutor.
