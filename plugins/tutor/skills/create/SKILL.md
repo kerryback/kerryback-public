@@ -1,6 +1,6 @@
 ---
 name: create
-description: Use when the user wants a new voice whiteboard tutor for a topic they teach ("make a tutor for <topic>", "build a voice tutor", "turn my slides or notebooks into a tutor"). To change, preview, test or redeploy a tutor that already exists in ~/repos/tutors, use the edit skill instead.
+description: Use when the user wants a new voice whiteboard tutor for a topic they teach ("make a tutor for <topic>", "build a voice tutor", "turn my slides or notebooks into a tutor"), or wants to start using the tutor plugin and make a first tutor ("get started with tutors", "set up the tutor plugin", "how do I build my first tutor"). For an explanation of the plugin without starting a build, use the help skill. To change, preview, test or redeploy a tutor that already exists in ~/repos/tutors, use the edit skill instead.
 ---
 
 # Building voice whiteboard tutors
@@ -19,7 +19,7 @@ one is a gate: nothing after it happens until the user approves it.
 |---|---|---|---|
 | First use | the setup checks and a green `scripts/test.sh` | fixes what you cannot | references/first-use.md |
 | Build | nothing: you read the sources, design the modules and build the tutor | agrees the name and sources, answers any question that blocks the build | references/build.md |
-| 1 Review | the built tutor on the review page (intros, plots, examples, mistakes, scripts on request) | edits, listens, asks for changes (structural ones too), approves | references/build.md, references/review-json.md |
+| 1 Review | the built tutor on the review page (intros, topics, plots, mistakes, scripts on request) | edits, listens, asks for changes (structural ones too), approves | references/build.md, references/review-json.md |
 | 2 Try it | the tutor running locally | tries it, reports problems | references/try-and-evals.md |
 | Evals | the eval results in plain words | approves the cost first | references/try-and-evals.md |
 | Deploy | the live site | gives the go-ahead first | references/deploy.md |

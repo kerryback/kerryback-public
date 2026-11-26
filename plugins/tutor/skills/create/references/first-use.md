@@ -19,6 +19,23 @@ gives `Darwin` (macOS), `Linux`, or `MINGW...`/`MSYS...` (Windows).
 
 The voice needs no install: espeak-ng comes with the Python packages.
 
+## An older clone
+
+When `~/repos/tutors` exists, check that it is up to date. If
+`scripts/topics.py` is missing, the folder is an older tutor-starter clone,
+without the review page by topic. This skill's steps need that page.
+
+1. Tell the user that their copy is older than this plugin, and ask to
+   update it.
+2. With their go-ahead, run `git -C ~/repos/tutors pull --ff-only`. This
+   adds the new files and changes nothing they wrote.
+3. If the pull cannot fast-forward, the user has their own commits or edits
+   in the folder. Stop. Show them `git -C ~/repos/tutors status` and ask how
+   to proceed. Do not merge, rebase, stash or reset on your own: those can
+   change or lose their work.
+4. After the pull, run `scripts/setup.sh` again (it installs any new
+   packages), then the tests below.
+
 Install Node with the system's package manager:
 
 | macOS | Windows | Linux (Debian, Ubuntu) |

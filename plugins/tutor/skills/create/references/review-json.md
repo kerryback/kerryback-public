@@ -1,8 +1,8 @@
 # The review.json format
 
 `<tutor>/review.json` holds what the review page shows that is not in the
-tutor's own files: the overview, the examples, the mistakes, the plots'
-preview settings and the explanations of the code. You write it after you
+tutor's own files: the overview, the mistakes, the plots'
+preview settings, the topic tags and the explanations of the code. You write it after you
 build the tutor; the page saves the user's edits into it.
 
 ```json
@@ -24,9 +24,9 @@ build the tutor; the page saves the user's edits into it.
   "modules": [{
     "n": 2,
     "title": "Two funds",
-    "examples": [{"label": "Worked example", "data": "IEF, SPY", "asks": "Tangency weights", "answer": "IEF 38.2%, SPY 61.8%"}],
     "concepts": [{
       "name": "The tangency portfolio",
+      "topics": [1, 2],
       "scripts": [
         {"computes": "Tangency weights, mean, sd and Sharpe ratio", "script": "topic.py: tangency",
          "origin": "~/repos/demos/tangency/server.py: compute"},
@@ -40,9 +40,10 @@ build the tutor; the page saves the user's edits into it.
       "does": "...", "inputs": "...", "returns": "...", "tests": "...",
       "file": "topic.py",
       "code": [{"lines": "40-44", "note": "Plain note for this block."}],
-      "mistakes": [{"did": "Forgot the covariance term", "ask": "Do the two funds move together?"}]
+      "topics": [1],
+      "mistakes": [{"did": "Forgot the covariance term", "ask": "Do the two funds move together?", "topics": [1]}]
     }],
-    "plots": [{"name": "frontier", "shows": "...", "preview": {"plot": "frontier", "funds": ["IEF", "SPY"]}}],
+    "plots": [{"name": "frontier", "shows": "...", "topics": [2], "preview": {"plot": "frontier", "funds": ["IEF", "SPY"]}}],
     "status": "open",
     "notes": ""
   }],
@@ -71,8 +72,14 @@ module's `teaches`, `why` or `objectives`; the page ignores them.
   the "Scope" section of `topic.md`.
 - `intro_status` and `modules[].status`: `"open"` or `"reviewed"`, set by the
   user on the page.
-- `modules[].examples`: one row per worked example or exercise, with the
-  tools' answer.
+- `topics` (on a plot, a tool, a concept or a mistake row): the topic numbers
+  in the module's teaching script that show it, such as `[2, 4]`. A topic
+  shows only the plots, mistakes, code and scripts that name it. Every number
+  must be a topic that exists. You fill the lists from the scripts; when the
+  teacher reorders topics, the page remaps them on save, so you tag only new
+  topics. An item with no `topics` shows in the module's wrap-up, not in a topic.
+- `examples`: retired. The worked examples and their answers are in the
+  teaching scripts. An old file may still hold the list; the page ignores it.
 - `modules[].concepts`: shown under "Show the scripts", a table for
   each concept the module teaches, in teaching order. One row for each number
   or plot a script produces: `computes` (the quantity, or "Plot: ..."),
@@ -101,10 +108,12 @@ module's `teaches`, `why` or `objectives`; the page ignores them.
 
 ## What the page may change
 
-`notes` and `intro_status`, and in each module `examples`, each tool's
-`mistakes`, `status` and `notes`. It also writes the spoken intros, board
-lines and objectives in `content/module-intros.md`. It never touches anything
-else.
+`notes` and `intro_status`, and in each module each tool's `mistakes`,
+`status` and `notes`, and the `topics` tags when topics move. It also writes
+the spoken intros, board lines and objectives in `content/module-intros.md`,
+the teaching scripts in `content/NN-*.md` (the module's title and goal are
+written there, at the top of the script, not in review.json) and
+`content/exercises.md`. It never touches anything else.
 
 Before you edit review.json while the page is open, tell the user to save
 first: the page refuses a save when the file changed on disk.

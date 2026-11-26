@@ -45,7 +45,7 @@ Sort the note by kind, and put it where it works best:
 |---|---|
 | How the tutor teaches in general: tone, pacing, how explanations are given, using analogies, how much to say before asking | `content/teacher.md`, under `## General` |
 | How one module is taught, as a whole ("go slower in Module 3") | `content/teacher.md`, under `## Module <n>` |
-| One step: an analogy for this idea, a different example, explain X before Y | The module script (`content/0<n>-*.md`), in the part the note's module and section point to |
+| One step: an analogy for this idea, a different example, explain X before Y | That topic's sections in the module script (`content/0<n>-*.md`): "The tutor explains", "Worked example" or "Practice". When you change a worked example or a practice, recompute that topic's "Example results" or "Practice answer" with the tools in the same step, and fix its "For the tutor" calls |
 | The words of a module intro | `content/module-intros.md` (the fixed intro every student hears) |
 
 `content/teacher.md` holds the teacher's own rules. It goes into the prompt

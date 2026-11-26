@@ -10,7 +10,16 @@ Builds voice whiteboard tutors for a topic you teach.
 Start a new session, and run `/tutor:create` (or say "make a tutor for <topic>"),
 pointing at your slides, notebooks, or code. The skill clones [tutor-starter](https://github.com/kerryback/tutor-starter)
 to `~/repos/tutors`, builds the tutor, and stops for your approval at a review page,
-a local try, evals, and the deploy.
+a local try, evals, and the deploy. If you already have an older clone there, it
+asks to update it first.
+
+The review page shows each module's teaching script by topic: what the tutor
+explains, the worked example, and the practice. Edit a topic, add one, or move
+topics, and say "done"; Claude then refreshes the tutor's own notes for each
+topic you changed and recomputes the worked results with the tutor's tools.
+
+Students can interrupt the tutor at any point: while it thinks or speaks, the
+Pause button becomes Interrupt, which stops the voice and opens the microphone.
 
 To change a tutor, run `/tutor:edit <tutor>`. It opens a preview of the tutor
 with a Note button. Play the tutor as a student; when something should change
@@ -18,6 +27,9 @@ with a Note button. Play the tutor as a student; when something should change
 or say it, and save. Claude applies each note to the tutor's files, and the
 tutor uses the change from its next reply. General rules go in
 `<tutor>/content/teacher.md`; notes about one step go into that module's script.
+
+Run `/tutor:help` for a short guide to the plugin: what each skill does, what
+you need, and where to start.
 
 Running a tutor needs `ANTHROPIC_API_KEY`. Deploying needs a Railway account (Hobby plan), a domain,
 and a mail service. See the tutor-starter README.
