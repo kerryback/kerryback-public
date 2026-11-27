@@ -21,6 +21,13 @@ topic you changed and recomputes the worked results with the tutor's tools.
 Students can interrupt the tutor at any point: while it thinks or speaks, the
 Pause button becomes Interrupt, which stops the voice and opens the microphone.
 
+On the whiteboard, a small hand with a pencil writes each board item in step
+with the voice: the tutor says a sentence, the hand writes what the sentence
+introduced, and the voice goes on when the hand has finished. A drawn face
+mouths the tutor's words, using the time of each sound from the Kokoro voice.
+An older clone gets both when it is updated; `/tutor:create` and `/tutor:edit`
+offer the update.
+
 To change a tutor, run `/tutor:edit <tutor>`. It opens a preview of the tutor
 with a Note button. Play the tutor as a student; when something should change
 (an analogy to add, an example, how explanations are given), press Note, type

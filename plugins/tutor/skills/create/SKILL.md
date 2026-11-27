@@ -30,7 +30,8 @@ and applies the teacher's notes.
 Read the reference for a stop when you reach it, not before. At every visit,
 not only the first, check that `~/repos/tutors/scripts/topics.py` exists. If
 it is missing, the clone is older: follow "An older clone" in
-references/first-use.md.
+references/first-use.md. If `~/repos/tutors/engine/static/hand.js` is missing,
+follow "A clone without the hand and the face" there.
 
 ## Rules
 

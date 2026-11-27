@@ -16,7 +16,8 @@ Say these points, short and direct, in this order:
 1. What a tutor is. A voice whiteboard tutor teaches one topic the user
    teaches, in modules. It talks, writes on a whiteboard in the browser, and
    checks the student's answers with exact tools: every number it says comes
-   from a tool. Students answer by speaking or typing, and can use a
+   from a tool. On the board, a hand with a pencil writes each item as the
+   tutor speaks, and a face mouths the tutor's words. Students answer by speaking or typing, and can use a
    spreadsheet on the board.
 2. The two commands.
    - `/tutor:create` builds a new tutor from the user's slides, notebooks or

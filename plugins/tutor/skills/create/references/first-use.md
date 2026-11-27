@@ -46,6 +46,26 @@ without the review page by topic. This skill's steps need that page.
    Tutors that are already live keep the old instructions until they are
    deployed again. With the user's go-ahead, `scripts/deploy-all.sh` does it.
 
+## A clone without the hand and the face
+
+If `scripts/topics.py` is there but `engine/static/hand.js` is missing, the
+clone is older than the hand and the face: a hand with a pencil that writes
+each board item in step with the voice, and a face that mouths the tutor's
+words. This skill's steps work without them, so the update is the user's
+choice.
+
+1. Tell the user what the update adds, and ask whether to update now.
+2. With their yes, update as in "An older clone" above, steps 2 to 5.
+3. Tell the user what to expect. The shared instructions did not change, so
+   no pinned prompt test fails. The first local run downloads a new voice
+   model (325 MB) and deletes the old one. Tutors that are already live get
+   the hand and the face when they are deployed again. At its first start
+   after that deploy, a tutor downloads the model, and its voice shows
+   "loading" for some minutes, so deploy when no class is using the tutor.
+   With the user's go-ahead, `scripts/deploy-all.sh` does it.
+4. Before a deploy, the user should try a tutor in the browsers their
+   students use, a phone included (`scripts/run.sh <tutor>`).
+
 Install Node with the system's package manager:
 
 | macOS | Windows | Linux (Debian, Ubuntu) |
