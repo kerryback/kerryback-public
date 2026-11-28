@@ -28,6 +28,11 @@ mouths the tutor's words, using the time of each sound from the Kokoro voice.
 An older clone gets both when it is updated; `/tutor:create` and `/tutor:edit`
 offer the update.
 
+The module menu on the board starts with the Introduction, so a student can
+hear it again. The board's spreadsheet takes Excel formulas, and a student can
+build one by pointing: type `=`, then click a cell or drag across a block, and
+its name goes into the formula.
+
 To change a tutor, run `/tutor:edit <tutor>`. It opens a preview of the tutor
 with a Note button. Play the tutor as a student; when something should change
 (an analogy to add, an example, how explanations are given), press Note, type
