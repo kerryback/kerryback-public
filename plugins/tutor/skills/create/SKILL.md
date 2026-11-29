@@ -32,8 +32,8 @@ not only the first, check that `~/repos/tutors/scripts/topics.py` exists. If
 it is missing, the clone is older: follow "An older clone" in
 references/first-use.md. If `~/repos/tutors/engine/static/hand.js` is missing,
 follow "A clone without the hand and the face" there. If
-`~/repos/tutors/engine/static/voice.js` does not contain `Patrick Hand`,
-follow "A clone with the first look of the board" there.
+`~/repos/tutors/engine/static/face.js` does not contain `fc-tile`,
+follow "A clone with an older look of the board" there.
 
 ## Rules
 

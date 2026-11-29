@@ -66,20 +66,34 @@ choice.
 4. Before a deploy, the user should try a tutor in the browsers their
    students use, a phone included (`scripts/run.sh <tutor>`).
 
-## A clone with the first look of the board
+## A clone with an older look of the board
 
-If `engine/static/hand.js` is there but `engine/static/voice.js` does not
-contain `Patrick Hand`, the clone has the first look of the board: Kalam
-lettering, a red title, a face and a hand in color, a pencil, and a wide gray
-frame. The plainer look replaces all of these. This skill's steps work with
-either look, so the update is the user's choice.
+If `engine/static/hand.js` is there but `engine/static/face.js` does not
+contain `fc-tile`, the clone has an older look of the board. There were two:
+
+- The first look: Kalam lettering, a red title, a cartoon face, a hand with a
+  pencil, and a wide gray frame. (`engine/static/voice.js` does not contain
+  `Patrick Hand`.)
+- The plainer look of plugin version 5.2.0: Patrick Hand lettering, a navy
+  title, and a face and a hand as navy line drawings.
+
+The update gives the plainer board with a face in color (a woman, to match
+the voice, with glasses, on a shaded tile) and a hand in her skin tone. It
+also has two fixes: an intro speaks while the hand writes, and the home app
+shows the sign-in page to a cookie whose account is disabled or removed. This
+skill's steps work with every look, so the update is the user's choice.
 
 1. Tell the user what the update changes, and ask whether to update now.
 2. With their yes, update as in "An older clone" above, steps 2 to 5.
 3. Tell the user what to expect. The shared instructions did not change, so
    no pinned prompt test fails. No model is downloaded. Tutors that are
-   already live keep the first look until they are deployed again. With the
-   user's go-ahead, `scripts/deploy-all.sh` does it.
+   already live keep the older look until they are deployed again. With the
+   user's go-ahead, `scripts/deploy-all.sh` does it for the tutors, and
+   `scripts/deploy-home.sh` for the home app.
+4. The face's colors are CSS variables, listed at the top of
+   `engine/static/face.js`. If the user wants another skin tone, hair color,
+   tile or no glasses, set the variables on `:root` in
+   `engine/static/index.html`.
 
 Install Node with the system's package manager:
 

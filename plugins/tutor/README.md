@@ -29,10 +29,20 @@ An older clone gets both when it is updated; `/tutor:create` and `/tutor:edit`
 offer the update.
 
 From version 5.2.0 the board has a plainer look. The lettering is Patrick
-Hand, the title is navy with a thin rule, the face is a line drawing, the hand
-is smaller and holds a marker, and the board's frame is thin. An older clone
-gets the look when it is updated, and a live tutor gets it when it is deployed
-again.
+Hand, the title is navy with a thin rule, the hand is smaller and holds a
+marker, and the board's frame is thin.
+
+From version 5.3.0 the face is a portrait in color: a woman, to match the
+voice, with glasses, on a shaded tile. The hand has her skin tone. The colors
+are CSS variables (`--face-skin`, `--face-hair`, `--face-bg1` and the rest,
+listed at the top of `engine/static/face.js`), so you can change them in
+`engine/static/index.html`; `--face-glasses: none` takes the glasses off.
+This version also makes an intro speak while the hand writes (the voice could
+stop after its first sentence), and the home app shows the sign-in page to a
+cookie whose account is disabled or removed.
+
+An older clone gets all of this when it is updated, and a live tutor gets it
+when it is deployed again.
 
 The module menu on the board starts with the Introduction, so a student can
 hear it again. The board's spreadsheet takes Excel formulas, and a student can
