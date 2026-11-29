@@ -21,12 +21,18 @@ topic you changed and recomputes the worked results with the tutor's tools.
 Students can interrupt the tutor at any point: while it thinks or speaks, the
 Pause button becomes Interrupt, which stops the voice and opens the microphone.
 
-On the whiteboard, a small hand with a pencil writes each board item in step
+On the whiteboard, a small hand with a marker writes each board item in step
 with the voice: the tutor says a sentence, the hand writes what the sentence
 introduced, and the voice goes on when the hand has finished. A drawn face
 mouths the tutor's words, using the time of each sound from the Kokoro voice.
 An older clone gets both when it is updated; `/tutor:create` and `/tutor:edit`
 offer the update.
+
+From version 5.2.0 the board has a plainer look. The lettering is Patrick
+Hand, the title is navy with a thin rule, the face is a line drawing, the hand
+is smaller and holds a marker, and the board's frame is thin. An older clone
+gets the look when it is updated, and a live tutor gets it when it is deployed
+again.
 
 The module menu on the board starts with the Introduction, so a student can
 hear it again. The board's spreadsheet takes Excel formulas, and a student can

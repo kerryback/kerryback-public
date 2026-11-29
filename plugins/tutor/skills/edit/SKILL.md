@@ -19,7 +19,9 @@ decides the content; you do the editing.
    folder is an older tutor-starter clone. Update it first, with the steps in
    "An older clone" in ../create/references/first-use.md (in the create
    skill). If `~/repos/tutors/engine/static/hand.js` is missing, follow "A
-   clone without the hand and the face" in the same file.
+   clone without the hand and the face" in the same file. If
+   `~/repos/tutors/engine/static/voice.js` does not contain `Patrick Hand`,
+   follow "A clone with the first look of the board" in the same file.
 1. Name the tutor. If the user did not, list the folders with a `tutor.toml`
    and ask which one. Run `scripts/test.sh <tutor>`, so you know the state
    before you change anything.

@@ -49,7 +49,7 @@ without the review page by topic. This skill's steps need that page.
 ## A clone without the hand and the face
 
 If `scripts/topics.py` is there but `engine/static/hand.js` is missing, the
-clone is older than the hand and the face: a hand with a pencil that writes
+clone is older than the hand and the face: a hand with a marker that writes
 each board item in step with the voice, and a face that mouths the tutor's
 words. This skill's steps work without them, so the update is the user's
 choice.
@@ -65,6 +65,21 @@ choice.
    With the user's go-ahead, `scripts/deploy-all.sh` does it.
 4. Before a deploy, the user should try a tutor in the browsers their
    students use, a phone included (`scripts/run.sh <tutor>`).
+
+## A clone with the first look of the board
+
+If `engine/static/hand.js` is there but `engine/static/voice.js` does not
+contain `Patrick Hand`, the clone has the first look of the board: Kalam
+lettering, a red title, a face and a hand in color, a pencil, and a wide gray
+frame. The plainer look replaces all of these. This skill's steps work with
+either look, so the update is the user's choice.
+
+1. Tell the user what the update changes, and ask whether to update now.
+2. With their yes, update as in "An older clone" above, steps 2 to 5.
+3. Tell the user what to expect. The shared instructions did not change, so
+   no pinned prompt test fails. No model is downloaded. Tutors that are
+   already live keep the first look until they are deployed again. With the
+   user's go-ahead, `scripts/deploy-all.sh` does it.
 
 Install Node with the system's package manager:
 

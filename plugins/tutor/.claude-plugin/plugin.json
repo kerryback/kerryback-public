@@ -1,7 +1,7 @@
 {
   "name": "tutor",
-  "description": "Build and edit voice whiteboard tutors for a topic you teach, from your slides, notebooks, or code. A tutor talks, writes on a board with a hand and a pencil, shows a face that mouths its words, and checks answers with tools; students can interrupt it at any point. /tutor:create clones the tutor-starter repo, builds the tutor, and stops for your approval at a review page (each module's teaching script by topic, which you can edit), a local try, evals, and the deploy. /tutor:edit opens a preview where you play the tutor and save notes (analogies, examples, how explanations are given), which Claude applies at once. /tutor:help explains the plugin and where to start. Needs an Anthropic API key to run a tutor.",
-  "version": "5.1.1",
+  "description": "Build and edit voice whiteboard tutors for a topic you teach, from your slides, notebooks, or code. A tutor talks, writes on a board with a hand and a marker, shows a face that mouths its words, and checks answers with tools; students can interrupt it at any point. /tutor:create clones the tutor-starter repo, builds the tutor, and stops for your approval at a review page (each module's teaching script by topic, which you can edit), a local try, evals, and the deploy. /tutor:edit opens a preview where you play the tutor and save notes (analogies, examples, how explanations are given), which Claude applies at once. /tutor:help explains the plugin and where to start. Needs an Anthropic API key to run a tutor.",
+  "version": "5.2.0",
   "author": {
     "name": "Kerry Back"
   },
