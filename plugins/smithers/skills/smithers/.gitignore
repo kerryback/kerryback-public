@@ -3,6 +3,7 @@
 credentials.json
 token_*.pickle
 tasks.json
+task_sources.json
 drafts.json
 briefing.json
 __pycache__/

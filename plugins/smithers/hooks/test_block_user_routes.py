@@ -51,6 +51,14 @@ BLOCKED_BASH = [
     "E=http://localhost:8020/api/calendar/events/evt123; curl -X PATCH \"$E\"",
     "python3 -c \"import requests; requests.delete('http://127.0.0.1:8020/api/calendar/events/x?account=a')\"",
     "python3 -c \"import requests; requests.patch('http://127.0.0.1:8020/api/calendar/events/x', json={})\"",
+    # tasks: completing, editing, and deleting one are the user's
+    f"curl -s -X PATCH {BASE}/api/tasks/item/abc123 -d '{{\"completed\":true}}'",
+    f"curl -s -X DELETE {BASE}/api/tasks/item/abc123",
+    f"curl -s -X POST {BASE}/api/tasks/item/abc123",
+    "T=http://localhost:8020/api/tasks/item/$ID; curl -X PATCH \"$T\" -d '{\"completed\":true}'",
+    "curl -X PATCH http://127.0.0.1:8020/api/tasks//item/abc123",
+    "curl -X PATCH http://127.0.0.1:8020/api/tasks/it%65m/abc123",
+    "python3 -c \"import requests; requests.patch('http://127.0.0.1:8020/api/tasks/item/x', json={'completed': True})\"",
 ]
 
 ALLOWED_BASH = [
@@ -71,7 +79,16 @@ ALLOWED_BASH = [
     "-d '{\"title\":\"Delete old slides\",\"start\":\"2026-11-12T14:00:00+01:00\",\"end\":\"2026-11-12T15:00:00+01:00\"}'",
     f"curl -s -X POST {BASE}/api/calendar/proposals -d "
     "'{\"changes\":[{\"action\":\"delete\",\"event_id\":\"e1\",\"title\":\"x\",\"reason\":\"dup\"}]}'",
+    # tasks: reading the list and adding to it are the agent's
+    f"curl -s {BASE}/api/tasks",
+    f"curl -s {BASE}/api/tasks/sources",
+    f"curl -s -X POST {BASE}/api/tasks/add -H 'Content-Type: application/json' "
+    "-d '{\"title\":\"Delete item 4 from the agenda\",\"category\":\"admin\"}'",
+    f"curl -s -X POST {BASE}/api/tasks/from-email -H 'Content-Type: application/json' "
+    "-d '{\"account\":\"work\",\"message_id\":\"m1\",\"tasks\":[{\"title\":\"Patch the item list\"}]}'",
+    f"curl -s {BASE}/api/tasks/items",
     # mentioning a path without making a request
+    "grep -n '/api/tasks/item' backend/app.py",
     "grep -n '/api/email/send' backend/app.py",
     "sed -n '700,760p' backend/app.py | grep -n 'calendar/events/delete'",
     "git log --oneline -5",
@@ -118,6 +135,16 @@ class MatcherTests(unittest.TestCase):
                                          "tool_input": {"url": "http://localhost:8020/api/email/send"}}))
         self.assertIsNone(hook.check({"tool_name": "mcp__playwright__browser_navigate",
                                       "tool_input": {"url": "http://localhost:8020/"}}))
+        tick = ("() => fetch('/api/tasks/item/abc123', {method: 'PATCH', "
+                "headers: {'X-Smithers-Action': t}, body: '{\"completed\":true}'})")
+        self.assertIsNotNone(hook.check({"tool_name": "mcp__playwright__browser_evaluate",
+                                         "tool_input": {"function": tick}}))
+
+    def test_task_denial_points_at_the_checkbox(self):
+        what = hook.check({"tool_name": "Bash", "tool_input": {
+            "command": f"curl -s -X PATCH {BASE}/api/tasks/item/abc123"}})
+        self.assertIn("task", what)
+        self.assertIn("/api/tasks/item/{id}", what)
 
     def test_file_tools_not_checked(self):
         src = "fetch(SRV + '/api/email/send', {method:'POST'})"

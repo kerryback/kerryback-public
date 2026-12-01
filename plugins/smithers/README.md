@@ -30,10 +30,13 @@ This is the part worth reading before you use it.
 | read your mail and calendar | send mail |
 | draft a reply into Compose | edit or delete a calendar event |
 | add an event, propose a calendar change | apply a proposal |
+| add a task it finds in an email | tick, edit, or delete a task |
 
 Sending, editing, deleting, and applying stay your actions, in the app, by your
 click, because a mistaken send can't be recalled and a deleted event takes
 someone else's time with it. Claude gets everything ready; you press the button.
+The task list follows the same rule: Claude adds to it, and a task is done when
+you say it is.
 
 The app runs on your machine, where Claude's shell can reach it, so this rests on
 three layers, and none of them is airtight:
@@ -53,7 +56,7 @@ other web page can start one) and the hook blocks it (an agent cannot start
 another agent).
 
 If you restart the app while the page is open, reload the page before you press
-Send, Apply, Edit, Delete, or a Chat button.
+Send, Apply, Edit, Delete, or a Chat button, or tick a task.
 
 ## Using it
 
@@ -63,6 +66,19 @@ publishes a fresh overview — what needs a reply, what's scheduled, what's
 outstanding — without being asked. While it is writing, the Overview tab says so,
 so yesterday's briefing is never mistaken for today's. Asking for a briefing at
 any other time does the same thing.
+
+The same pass looks for tasks. A task is work that an email asks you to do
+beyond a reply: a referee report, a form to sign, a letter to write. Claude puts
+each one on your task list with its due date, when the email states one, and the
+sender's name, which opens the email. An email that only needs a reply is not a
+task; it stays in the briefing's reply list.
+
+Your open tasks are at the top of the Overview, above the briefing, with the
+nearest due date first. Tick a task when it is done. It moves to "completed
+today", where you can untick it. The Tasks tab holds the same list: add your own
+tasks there, change a title, a due date, or a category, or delete a task. Only
+you complete, edit, or delete a task. Each email is turned into tasks once, so a
+task you delete does not come back.
 
 "Draft a reply to Dana" writes into Compose. You open it, change what you want,
 and send it yourself. "What am I walking into with the 2pm" reads the thread

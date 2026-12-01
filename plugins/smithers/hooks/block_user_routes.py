@@ -9,6 +9,8 @@ Smithers keeps a few actions for the user's own clicks in the browser:
     POST   /api/calendar/events/delete               (Delete selected events)
     POST   /api/calendar/proposals/{id}/apply        (Apply a proposal)
     POST   /api/chat, DELETE /api/chat               (Send and New chat, in Chat)
+    PATCH  /api/tasks/item/{task_id}                 (Tick, untick, or edit a task)
+    DELETE /api/tasks/item/{task_id}                 (Delete a task)
 
 The app listens on 127.0.0.1, so anything Claude Code runs through Bash can
 reach it. This hook reads each tool call before it runs and denies it when the
@@ -29,8 +31,9 @@ in SKILL.md that the agent never calls these routes.
 What it leaves alone
 --------------------
 Every other route, including the agent's own: the GET routes, POST /api/drafts,
-POST /api/briefing, POST /api/calendar/events (add), and
-POST /api/calendar/proposals (propose). Commands that only mention a user-only
+POST /api/briefing, POST /api/calendar/events (add),
+POST /api/calendar/proposals (propose), GET /api/tasks, POST /api/tasks/add, and
+POST /api/tasks/from-email. Commands that only mention a user-only
 path without making a request (grep, sed, git) are let through, and the file
 tools (Read, Edit, Write, Grep, ...) are not checked, so the app's own source can
 still be read and edited.
@@ -53,6 +56,11 @@ _ALWAYS = [
     # The Chat tab starts a Claude Code run. An agent must not start another.
     (re.compile(r"/api/chat(?![\w-])"),
      "use the Chat tab (/api/chat), which starts a new Claude Code run"),
+    # One task, by id: ticking, editing, and deleting it are the user's. Reading
+    # the list and adding to it (/api/tasks, /api/tasks/add,
+    # /api/tasks/from-email) have no /item/ segment and are allowed.
+    (re.compile(r"/api/tasks/+item(?![\w-])"),
+     "complete, edit, or delete a task (PATCH or DELETE /api/tasks/item/{id})"),
 ]
 # /api/calendar/events/{id} is user-only for PATCH and DELETE. (Adding an event,
 # POST /api/calendar/events, has no id segment and is allowed.)
@@ -126,12 +134,18 @@ def check(payload: dict) -> str | None:
 
 
 def deny_message(what: str) -> str:
+    if "/api/tasks/" in what:
+        instead = ("Tell the user which task you mean; they tick, edit, or delete "
+                   "it in the Overview or Tasks tab.")
+    else:
+        instead = ("Park a draft (POST /api/drafts) or post a proposal "
+                   "(POST /api/calendar/proposals) instead, and tell the user it "
+                   "is waiting for them.")
     return (
         f"Blocked by the Smithers plugin: this call would {what}. That route is "
         "the user's own action, from the button in the Smithers page in the "
-        "browser. Do not call it, and do not try another way to reach it. Park a "
-        "draft (POST /api/drafts) or post a proposal (POST /api/calendar/proposals) "
-        "instead, and tell the user it is waiting for them.")
+        "browser. Do not call it, and do not try another way to reach it. "
+        + instead)
 
 
 def main() -> int:

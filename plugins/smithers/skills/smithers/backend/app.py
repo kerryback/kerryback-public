@@ -33,11 +33,13 @@ load_dotenv()
 # makes no model calls of its own.  Claude Code reads the mailbox through the
 # same Gmail connector (mcp-servers/gmail_mcp.py, both Google accounts from one
 # server) and writes back into the app over HTTP --- POST /api/drafts to park a
-# reply in the Compose tab, POST /api/briefing to publish the morning overview.
+# reply in the Compose tab, POST /api/briefing to publish the morning overview,
+# POST /api/tasks/from-email to put work that an email asks for on the task list.
 #
 # The trust boundary is the point of the design.  The agent drafts; the human
-# sends.  Sending mail, editing an event, deleting events, and applying a
-# calendar proposal are the user's own clicks in the browser.  The routes behind
+# sends.  Sending mail, editing an event, deleting events, applying a calendar
+# proposal, and completing, editing, or deleting a task are the user's own
+# clicks in the browser.  The routes behind
 # those clicks (see USER_ONLY_ROUTES below) do exist, and this process listens on
 # 127.0.0.1, where Claude Code's Bash tool can reach it.  Three things keep the
 # agent off them, and none of them is a hard guarantee:
@@ -59,12 +61,17 @@ HERE = Path(__file__).parent
 DATA_DIR = Path(os.environ.get("SMITHERS_HOME", Path.home() / ".smithers")).expanduser()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 TASKS_FILE = DATA_DIR / "tasks.json"
+TASK_SOURCES_FILE = DATA_DIR / "task_sources.json"   # emails already turned into tasks
 DRAFTS_FILE = DATA_DIR / "drafts.json"
 PROPOSALS_FILE = DATA_DIR / "proposals.json"
 BRIEFING_JSON = DATA_DIR / "briefing.json"
 BANNER_PATH = DATA_DIR / "smithers.webp"  # optional, the user's own
 CONFIG_FILE = DATA_DIR / "config.json"
 MAX_DRAFTS = 50            # keep the Compose tab from growing without bound
+TASK_CATEGORIES = ("teaching", "research", "admin", "personal")
+DEFAULT_TASK_CATEGORY = "admin"
+MAX_TASK_TITLE = 200
+MAX_TASKS_PER_EMAIL = 10
 
 
 def _load_accounts() -> dict:
@@ -116,6 +123,8 @@ USER_ONLY_ROUTES = [            # documented in SKILL.md and blocked by the hook
     "POST   /api/calendar/proposals/{proposal_id}/apply",
     "POST   /api/chat",             # the Chat tab's Send; starts a Claude Code run
     "DELETE /api/chat",             # the Chat tab's New chat
+    "PATCH  /api/tasks/item/{task_id}",   # tick, untick, or edit a task
+    "DELETE /api/tasks/item/{task_id}",   # delete a task
 ]
 
 
@@ -143,7 +152,8 @@ except Exception:
 def _load_tasks() -> list:
     if TASKS_FILE.exists():
         try:
-            return json.loads(TASKS_FILE.read_text(encoding="utf-8"))
+            data = json.loads(TASKS_FILE.read_text(encoding="utf-8"))
+            return [t for t in data if isinstance(t, dict)] if isinstance(data, list) else []
         except Exception:
             return []
     return []
@@ -151,6 +161,49 @@ def _load_tasks() -> list:
 
 def _save_tasks(tasks: list) -> None:
     TASKS_FILE.write_text(json.dumps(tasks, indent=2), encoding="utf-8")
+
+
+def _load_task_sources() -> dict:
+    """Emails that already produced tasks, as {message_id: {account, added}}.
+    A message is turned into tasks once. The record outlives the tasks, so a
+    task the user deleted is not added again by the next run."""
+    if TASK_SOURCES_FILE.exists():
+        try:
+            data = json.loads(TASK_SOURCES_FILE.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+    return {}
+
+
+def _save_task_sources(sources: dict) -> None:
+    TASK_SOURCES_FILE.write_text(json.dumps(sources, indent=2), encoding="utf-8")
+
+
+def _clean_title(title) -> str:
+    return " ".join(str(title or "").split())[:MAX_TASK_TITLE].strip()
+
+
+def _clean_category(category) -> str:
+    category = str(category or "").strip().lower()
+    return category if category in TASK_CATEGORIES else DEFAULT_TASK_CATEGORY
+
+
+def _clean_due(due) -> str:
+    """A due date is YYYY-MM-DD or empty. Anything else is dropped, not guessed."""
+    try:
+        return date_cls.fromisoformat(str(due or "").strip()[:10]).isoformat()
+    except ValueError:
+        return ""
+
+
+def _new_task(title: str, category="", due="", source: dict | None = None) -> dict:
+    task = {"id": uuid.uuid4().hex[:12], "title": title,
+            "category": _clean_category(category), "completed": False,
+            "due": _clean_due(due), "added": date_cls.today().isoformat()}
+    if source:
+        task["source"] = source
+    return task
 
 
 def _load_proposals() -> list:
@@ -479,6 +532,25 @@ class BriefingPayload(BaseModel):
     html: str
 
 
+class TaskIn(BaseModel):
+    title: str = ""
+    category: str = ""             # teaching, research, admin, or personal
+    due: str = ""                  # YYYY-MM-DD, or empty
+
+
+class TasksFromEmailPayload(BaseModel):
+    message_id: str
+    account: str = ""
+    tasks: list[TaskIn]
+
+
+class TaskPatch(BaseModel):        # the user's edit; omitted fields keep their value
+    title: str | None = None
+    category: str | None = None
+    due: str | None = None
+    completed: bool | None = None
+
+
 class EmailPayload(BaseModel):
     account: str = ""
     to: str
@@ -595,13 +667,104 @@ async def get_tasks():
     return _load_tasks()
 
 
-@app.post("/api/tasks")
-async def save_tasks(request: Request):
-    body = await request.json()
-    if not isinstance(body, list):
-        raise HTTPException(400, "Expected a JSON array")
-    _save_tasks(body)
-    return {"status": "saved"}
+# Tasks. Anyone on this machine may read the list and add to it: the page's Add
+# box, and Claude Code when it finds work in an email or the user dictates a
+# task. Completing, editing, and deleting are the user's own, behind the page
+# token like Send and Apply. No route replaces the whole list: the page and
+# Claude Code both write to it, and a whole-list save from one would erase what
+# the other added since it last read.
+
+@app.post("/api/tasks/add")
+async def add_task(payload: TaskIn):
+    """Add one task that did not come from an email."""
+    title = _clean_title(payload.title)
+    if not title:
+        raise HTTPException(400, "'title' is required")
+    task = _new_task(title, payload.category, payload.due)
+    tasks = _load_tasks()
+    tasks.append(task)
+    _save_tasks(tasks)
+    return {"status": "added", "task": task}
+
+
+@app.get("/api/tasks/sources")
+async def task_sources():
+    """The message ids that already produced tasks. Claude Code skips these."""
+    return list(_load_task_sources())
+
+
+@app.post("/api/tasks/from-email")
+async def add_tasks_from_email(payload: TasksFromEmailPayload):
+    """Claude Code puts the work an email asks for on the task list.
+
+    The caller names the message and words the tasks. The sender and subject
+    shown under each task are read here from the message itself, so they are the
+    real ones whatever the caller sends. Each message is accepted once."""
+    message_id = payload.message_id.strip()
+    if not message_id:
+        raise HTTPException(400, "'message_id' is required")
+    wanted = [(t, _clean_title(t.title)) for t in payload.tasks[:MAX_TASKS_PER_EMAIL]]
+    wanted = [(t, title) for t, title in wanted if title]
+    if not wanted:
+        raise HTTPException(400, "Give at least one task with a title")
+    if message_id in _load_task_sources():
+        return {"status": "already-processed", "tasks": [],
+                "note": "This email was turned into tasks before. Nothing was added."}
+    try:
+        msg = json.loads(await _call_connector(
+            "get_message", {"message_id": message_id, "account": payload.account}))
+    except Exception as ex:
+        raise HTTPException(502, f"Could not read the message: {ex}")
+    if not isinstance(msg, dict) or "error" in msg:
+        raise HTTPException(404, f"Message {message_id} not found; no task was added")
+    source = {"account": str(msg.get("account", "")), "message_id": message_id,
+              "from": str(msg.get("from", "")), "subject": str(msg.get("subject", ""))}
+    added = [_new_task(title, t.category, t.due, dict(source)) for t, title in wanted]
+    # No await from here to the two saves, so no other request runs in between.
+    tasks = _load_tasks()
+    tasks.extend(added)
+    _save_tasks(tasks)
+    sources = _load_task_sources()
+    sources[message_id] = {"account": source["account"],
+                           "added": date_cls.today().isoformat()}
+    _save_task_sources(sources)
+    return {"status": "added", "tasks": added}
+
+
+@app.patch("/api/tasks/item/{task_id}", dependencies=[Depends(require_page_token)])
+async def edit_task(task_id: str, payload: TaskPatch):
+    """The user ticks, unticks, or edits one task."""
+    tasks = _load_tasks()
+    task = next((t for t in tasks if str(t.get("id")) == task_id), None)
+    if task is None:
+        raise HTTPException(404, "No such task")
+    if payload.title is not None:
+        title = _clean_title(payload.title)
+        if not title:
+            raise HTTPException(400, "A task needs a title")
+        task["title"] = title
+    if payload.category is not None:
+        task["category"] = _clean_category(payload.category)
+    if payload.due is not None:
+        task["due"] = _clean_due(payload.due)
+    if payload.completed is not None:
+        task["completed"] = payload.completed
+        if payload.completed:
+            task["completed_at"] = dt_cls.now().isoformat(timespec="seconds")
+        else:
+            task.pop("completed_at", None)
+    _save_tasks(tasks)
+    return {"status": "saved", "task": task}
+
+
+@app.delete("/api/tasks/item/{task_id}", dependencies=[Depends(require_page_token)])
+async def delete_task(task_id: str):
+    tasks = _load_tasks()
+    kept = [t for t in tasks if str(t.get("id")) != task_id]
+    if len(kept) == len(tasks):
+        raise HTTPException(404, "No such task")
+    _save_tasks(kept)
+    return {"status": "deleted"}
 
 
 @app.post("/api/drafts")
@@ -1351,6 +1514,22 @@ body {
 .tm-del { background: none; border: none; cursor: pointer; color: #cbd5e1; font-size: 1rem; padding: 0 .2rem; }
 .tm-del:hover { color: #ef4444; }
 .tm-completed-toggle { background: none; border: none; cursor: pointer; color: #94a3b8; font-size: .8rem; margin-top: .5rem; padding: 0; }
+.tm-edit-due { padding: .15rem .35rem; border: 1px solid #e2e8f0; border-radius: 4px; font-size: .8rem; background: #f8fafc; font-family: inherit; display: none; }
+.tm-task:hover .tm-edit-due, .tm-edit-due:focus, .tm-edit-cat:focus { display: inline-block; }
+.tm-due { font-size: .78rem; color: #64748b; white-space: nowrap; }
+.tm-due.overdue { color: #dc2626; font-weight: 600; }
+.tm-src { background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; font-size: .78rem; color: #2563eb; white-space: nowrap; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+.tm-src:hover { text-decoration: underline; }
+.tm-new { font-size: .62rem; font-weight: 700; letter-spacing: .06em; color: #fff; background: #2563eb; border-radius: 8px; padding: .08rem .4rem; }
+.ov-tasks-hdr { display: flex; align-items: baseline; gap: .75rem; margin-bottom: .35rem; }
+.ov-tasks-hdr h3 { margin-bottom: 0; }
+.ov-tasks-link { margin-left: auto; background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; font-size: .78rem; color: #64748b; }
+.ov-tasks-link:hover { color: #1a2744; text-decoration: underline; }
+.ov-tasks-empty { font-size: .88rem; color: #94a3b8; padding: .3rem 0; }
+.ov-task { display: flex; align-items: center; gap: .6rem; padding: .4rem 0; border-top: 1px solid #f1f5f9; font-size: .9rem; }
+.ov-task input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: #1a2744; flex-shrink: 0; }
+.ov-task-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ov-task.done .ov-task-title { text-decoration: line-through; color: #94a3b8; }
 #chat-log { display: flex; flex-direction: column; gap: .6rem; margin-bottom: 1rem; }
 .chat-empty { font-size: .88rem; color: #64748b; }
 .chat-msg { max-width: 88%; padding: .6rem .85rem; border-radius: 10px; font-size: .9rem; line-height: 1.55; word-wrap: break-word; }
@@ -1407,6 +1586,7 @@ body {
       </div>
       <div class="ov-hint">Ask Claude Code when you want your Overview updated</div>
     </div>
+    <div id="overview-tasks"></div>
     <div id="overview-content"><p class="loading">Loading overview&hellip;</p></div>
   </section>
   <section id="section-calendar" class="section">
@@ -1534,6 +1714,7 @@ function showSection(id) {
   if (tab) tab.classList.add('active');
   document.getElementById('btn-refresh').style.visibility = REFRESHABLE.has(id) ? 'visible' : 'hidden';
   if (id === 'section-compose') refreshDrafts();
+  if (id === 'section-overview' || id === 'section-tasks') tmLoad();
   if (id === 'section-calendar') refreshProposals();
   loadSection(id);
 }
@@ -1839,6 +2020,36 @@ async function discardDraft(i) {
   } catch(e) { toast('Error: ' + e.message); }
 }
 
+// An email's HTML is markup that a stranger wrote. Put straight into this page,
+// it could run script here, and this page holds the token that permits Send. So
+// the email is shown in a sandboxed frame instead. The sandbox gives the frame
+// an origin of its own and runs no script and submits no form, so nothing in the
+// email can reach this page. The policy in the frame's head says the same thing
+// a second time, and stops the email loading frames, scripts, or stylesheets
+// from the network. Links open in a new browser tab, as they do in a mail
+// program; remote images load, as they did before. The base address points at
+// a host that does not exist, so a relative address in the email cannot name a
+// route of this app.
+const EMAIL_FRAME_HEAD =
+  '<!doctype html><meta charset="utf-8">' +
+  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
+  "img-src http: https: data: cid:; style-src 'unsafe-inline'; font-src data:; " +
+  "form-action 'none'\">" +
+  '<base href="https://email.invalid/" target="_blank">' +
+  '<style>html{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1e293b}' +
+  'body{margin:0;word-break:break-word}img{max-width:100%;height:auto}</style>';
+function emailFrame(html) {
+  const f = document.createElement('iframe');
+  // The list grants popups only. Never add the script permission or the
+  // same-origin permission: either one lets an email's script reach this page.
+  f.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+  f.setAttribute('referrerpolicy', 'no-referrer');
+  f.title = 'Email';
+  f.style.cssText = 'width:100%;height:60vh;border:0;display:block';
+  f.srcdoc = EMAIL_FRAME_HEAD + html;
+  return f;
+}
+
 async function openEmailView(messageId, account, subject) {
   if (!messageId) { toast('No message ID available'); return; }
   document.getElementById('view-email-subject').textContent = subject;
@@ -1855,7 +2066,8 @@ async function openEmailView(messageId, account, subject) {
     const el = document.getElementById('view-email-body');
     if (data.html) {
       el.style.whiteSpace = 'normal';
-      el.innerHTML = data.html;
+      el.textContent = '';
+      el.appendChild(emailFrame(data.html));
     } else {
       el.style.whiteSpace = 'pre-wrap';
       el.textContent = data.text || '(no body)';
@@ -2140,42 +2352,151 @@ function injectActionButtons() {
   updateEventSelection();
 }
 
+// --- Tasks: one list, shown on the Overview and in the Tasks tab --------------
+// The page never saves the whole list. Claude Code adds tasks while the page is
+// open, so each action here changes one task: add (open to anyone on this
+// machine), and tick, edit, delete (the user's own, sent with the page token).
 const TM_API = SRV + '/api/tasks';
 const CATS = ['teaching','research','admin','personal'];
 const CAT_LABELS = {teaching:'Teaching',research:'Research',admin:'Admin',personal:'Personal'};
-let tmFilter_ = 'all', tmShowDone = false, tmTasks = [];
+let tmFilter_ = 'all', tmShowDone = false, ovShowDone = false, tmTasks = [];
 
-function tmSave(t) {
-  tmTasks = t;
-  fetch(TM_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(t)}).catch(()=>{});
+// Task titles, sender names, and subjects come from email: text that a stranger
+// controls. Every one goes through tmEsc before it is put into the page, so the
+// browser shows it and never runs it. No task text is placed inside a script;
+// handlers find their task through the row's data-id.
+function tmEsc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
-async function tmInitLoad() {
-  try { const r=await fetch(TM_API,{signal:AbortSignal.timeout(3000)}); if(r.ok)tmTasks=await r.json(); } catch{}
-  tmRender();
+function tmToday() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 }
-function tmAdd() {
-  const v=document.getElementById('tm-input').value.trim(); if(!v)return;
-  const c=tmFilter_==='all' ? 'teaching' : tmFilter_;
-  tmTasks.push({id:Date.now().toString(),title:v,category:c,completed:false});
-  tmSave(tmTasks); document.getElementById('tm-input').value=''; tmRender();
+function tmId(el) { return el.closest('[data-id]').dataset.id; }
+function tmFind(id) { return tmTasks.find(x => String(x.id) === String(id)); }
+function tmCat(t) { return CATS.includes(t.category) ? t.category : 'admin'; }
+
+// True while the user is typing in a task row, so a background reload does not
+// redraw the row under the cursor.
+function tmEditing() {
+  const a = document.activeElement;
+  return !!(a && a.matches && a.matches('#tm-list .tm-title, #tm-list .tm-edit-cat, #tm-list .tm-edit-due'));
 }
-function tmToggle(id){const t=tmTasks.find(x=>x.id===id);if(t){t.completed=!t.completed;tmSave(tmTasks);tmRender();}}
-function tmDelete(id){tmSave(tmTasks.filter(x=>x.id!==id));tmRender();}
-function tmEditTitle(id,v){const t=tmTasks.find(x=>x.id===id);if(t){t.title=v;tmSave(tmTasks);}}
-function tmEditCat(id,v){const t=tmTasks.find(x=>x.id===id);if(t){t.category=v;tmSave(tmTasks);tmRender();}}
+async function tmLoad(force) {
+  if (!force && tmEditing()) return;
+  try {
+    const r = await fetch(TM_API, {signal: AbortSignal.timeout(3000)});
+    if (r.ok) { const t = await r.json(); if (Array.isArray(t)) tmTasks = t; }
+  } catch {}
+  if (force || !tmEditing()) tmRender();
+}
+async function tmWrite(method, path, body) {
+  try {
+    const r = await fetch(TM_API + path, {
+      method, headers: {'Content-Type': 'application/json', ...ACTION_HEADERS},
+      body: body ? JSON.stringify(body) : undefined});
+    if (!r.ok) throw new Error(r.status === 403 ? 'reload the page, then try again' : 'HTTP ' + r.status);
+    return true;
+  } catch(e) { toast('Task not saved: ' + e.message); return false; }
+}
+async function tmPatch(id, change) {
+  const t = tmFind(id);
+  if (t) {                      // show the change at once; the reload confirms it
+    Object.assign(t, change);
+    if (change.completed === true) t.completed_at = tmToday() + 'T00:00:00';
+    if (change.completed === false) delete t.completed_at;
+    tmRender();
+  }
+  await tmWrite('PATCH', '/item/' + encodeURIComponent(id), change);
+  await tmLoad(true);
+}
+async function tmAdd() {
+  const box = document.getElementById('tm-input');
+  const v = box.value.trim(); if (!v) return;
+  const c = tmFilter_ === 'all' ? 'teaching' : tmFilter_;
+  box.value = '';
+  if (!await tmWrite('POST', '/add', {title: v, category: c})) box.value = v;
+  await tmLoad(true);
+}
+function tmToggle(el) { tmPatch(tmId(el), {completed: el.checked}); }
+async function tmDelete(el) {
+  const id = tmId(el);
+  tmTasks = tmTasks.filter(x => String(x.id) !== String(id)); tmRender();
+  await tmWrite('DELETE', '/item/' + encodeURIComponent(id));
+  await tmLoad(true);
+}
+function tmEditTitle(el) {
+  const t = tmFind(tmId(el)); if (!t) return;
+  const v = el.value.trim();
+  if (!v) { el.value = t.title; return; }
+  if (v !== t.title) tmPatch(t.id, {title: v});
+}
+function tmEditCat(el) { tmPatch(tmId(el), {category: el.value}); }
+function tmEditDue(el) { tmPatch(tmId(el), {due: el.value}); }
+function tmOpenSource(el) {
+  const t = tmFind(tmId(el));
+  if (t && t.source) openEmailView(t.source.message_id, t.source.account, t.source.subject || '(no subject)');
+}
 function tmFilter(cat) {
   tmFilter_=cat;
   document.querySelectorAll('.tm-tab').forEach(b=>
     b.classList.toggle('active', b.textContent.toLowerCase()===cat||(cat==='all'&&b.textContent==='All')));
   tmRender();
 }
-function tmRender() {
-  const vis = tmFilter_==='all' ? tmTasks : tmTasks.filter(t=>t.category===tmFilter_);
-  const active=vis.filter(t=>!t.completed), done=vis.filter(t=>t.completed);
+
+// Open tasks in reading order: due dates first, nearest first; then tasks from
+// today's email; then the rest in the order they were added.
+function tmSortOpen(list) {
+  const today = tmToday();
+  return list.map((t, i) => ({t, i})).sort((a, b) => {
+    const ad = a.t.due || '', bd = b.t.due || '';
+    if (ad && bd && ad !== bd) return ad < bd ? -1 : 1;
+    if (!ad !== !bd) return ad ? -1 : 1;
+    const an = tmIsNew(a.t, today), bn = tmIsNew(b.t, today);
+    if (an !== bn) return an ? -1 : 1;
+    return a.i - b.i;
+  }).map(x => x.t);
+}
+function tmIsNew(t, today) { return !t.completed && !!t.source && t.added === today; }
+function tmSender(from) {
+  const s = String(from || '');
+  const name = s.split('<')[0].replace(/["']/g, '').trim();
+  if (name) return name;
+  const m = s.match(/<([^>]*)>/);
+  return (m ? m[1] : s).trim() || 'email';
+}
+function tmDueHtml(t) {
+  if (!t.due) return '';
+  const p = String(t.due).split('-').map(Number);
+  const d = new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+  if (isNaN(d)) return '';
+  const today = tmToday();
+  const opts = {month: 'short', day: 'numeric'};
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  const late = !t.completed && t.due < today;
+  const text = t.due === today ? 'due today' : (late ? 'was due ' : 'due ') + d.toLocaleDateString('en-US', opts);
+  return `<span class="tm-due${late ? ' overdue' : ''}">${tmEsc(text)}</span>`;
+}
+// Due date, sender (opens the email), and a NEW mark for a task that came from
+// today's email.
+function tmMetaHtml(t) {
+  let h = tmDueHtml(t);
+  if (t.source && t.source.message_id)
+    h += `<button class="tm-src" title="${tmEsc('Open the email: ' + (t.source.subject || ''))}" onclick="tmOpenSource(this)">from ${tmEsc(tmSender(t.source.from))}</button>`;
+  if (tmIsNew(t, tmToday())) h += '<span class="tm-new">NEW</span>';
+  return h;
+}
+
+function tmRender() { tmRenderTab(); ovRenderTasks(); }
+
+function tmRenderTab() {
+  const vis = tmFilter_==='all' ? tmTasks : tmTasks.filter(t=>tmCat(t)===tmFilter_);
+  const active=tmSortOpen(vis.filter(t=>!t.completed)), done=vis.filter(t=>t.completed);
   const cats = tmFilter_==='all' ? CATS : [tmFilter_];
   let h='';
   for(const cat of cats){
-    const items=active.filter(t=>t.category===cat);
+    const items=active.filter(t=>tmCat(t)===cat);
     if(tmFilter_!=='all'||items.length){
       h+=`<div class="tm-category"><span class="tm-cat-label cat-${cat}">${CAT_LABELS[cat]}</span>`;
       if(!items.length) h+=`<div style="color:#94a3b8;font-size:.85rem;padding:.3rem .75rem">No tasks</div>`;
@@ -2190,13 +2511,39 @@ function tmRender() {
   document.getElementById('tm-list').innerHTML=h;
 }
 function tmTaskHtml(t){
-  const opts=CATS.map(c=>`<option value="${c}"${c===t.category?' selected':''}>${CAT_LABELS[c]}</option>`).join('');
-  return `<div class="tm-task${t.completed?' done':''}" id="tm-${t.id}">
-    <input type="checkbox" ${t.completed?'checked':''} onchange="tmToggle('${t.id}')">
-    <input class="tm-title" value="${t.title.replace(/"/g,'&quot;')}"
-      onblur="tmEditTitle('${t.id}',this.value)" onkeydown="if(event.key==='Enter')this.blur()">
-    <select class="tm-edit-cat" onchange="tmEditCat('${t.id}',this.value)">${opts}</select>
-    <button class="tm-del" onclick="tmDelete('${t.id}')" title="Delete">✕</button>
+  const opts=CATS.map(c=>`<option value="${c}"${c===tmCat(t)?' selected':''}>${CAT_LABELS[c]}</option>`).join('');
+  return `<div class="tm-task${t.completed?' done':''}" data-id="${tmEsc(t.id)}">
+    <input type="checkbox" ${t.completed?'checked':''} onchange="tmToggle(this)">
+    <input class="tm-title" value="${tmEsc(t.title)}"
+      onblur="tmEditTitle(this)" onkeydown="if(event.key==='Enter')this.blur()">
+    ${tmMetaHtml(t)}
+    <input type="date" class="tm-edit-due" value="${tmEsc(t.due||'')}" title="Due date" onchange="tmEditDue(this)">
+    <select class="tm-edit-cat" onchange="tmEditCat(this)">${opts}</select>
+    <button class="tm-del" onclick="tmDelete(this)" title="Delete">✕</button>
+  </div>`;
+}
+
+// The Overview's task list. The app draws it, not the briefing, so the boxes
+// work and the list is current even when the briefing under it is hours old.
+function ovRenderTasks() {
+  const el = document.getElementById('overview-tasks'); if (!el) return;
+  const today = tmToday();
+  const open = tmSortOpen(tmTasks.filter(t => !t.completed));
+  const doneToday = tmTasks.filter(t => t.completed && String(t.completed_at || '').slice(0, 10) === today);
+  let h = `<div class="card ov-tasks"><div class="ov-tasks-hdr"><h3>Tasks (${open.length} open)</h3>` +
+          `<button class="ov-tasks-link" onclick="showSection('section-tasks')">Add or edit in Tasks</button></div>`;
+  if (!open.length) h += '<div class="ov-tasks-empty">No open tasks.</div>';
+  open.forEach(t => h += ovTaskHtml(t));
+  if (doneToday.length) {
+    h += `<button class="tm-completed-toggle" onclick="ovShowDone=!ovShowDone;ovRenderTasks()">${ovShowDone?'▾':'▸'} ${doneToday.length} completed today</button>`;
+    if (ovShowDone) doneToday.forEach(t => h += ovTaskHtml(t));
+  }
+  el.innerHTML = h + '</div>';
+}
+function ovTaskHtml(t) {
+  return `<div class="ov-task${t.completed?' done':''}" data-id="${tmEsc(t.id)}">
+    <input type="checkbox" ${t.completed?'checked':''} onchange="tmToggle(this)"${t.completed?' title="Untick to restore"':''}>
+    <span class="ov-task-title">${tmEsc(t.title)}</span>${tmMetaHtml(t)}
   </div>`;
 }
 
@@ -2348,7 +2695,8 @@ setInterval(pollBriefing, 15000);
 refreshProposals();
 setInterval(refreshProposals, 15000);
 loadSection('section-overview');
-tmInitLoad();
+tmLoad(true);
+setInterval(tmLoad, 15000);
 </script>
 </body>
 </html>"""
