@@ -3,7 +3,7 @@
   "owner": {
     "name": "Kerry Back"
   },
-  "description": "Public plugins: a reviewer for work Claude produced, a narrated-video builder for PDF and reveal.js slide decks, a personal literature knowledge base, free financial and economic data, WRDS research data, risk parity portfolios, a shared research repository, an email and calendar desk, and voice whiteboard tutors.",
+  "description": "Public plugins: a reviewer for work Claude produced, a narrated-video builder for PDF and reveal.js slide decks, a personal literature knowledge base, free financial and economic data, WRDS research data, risk parity portfolios, a shared research repository, and an email and calendar desk.",
   "plugins": [
     {
       "name": "critique",
@@ -44,11 +44,6 @@
       "name": "smithers",
       "source": "./plugins/smithers",
       "description": "A personal email and calendar desk: your inbox split into what needs a reply, a 7-day calendar with multi-select delete, tasks, and a Compose tab. Claude Code reads your Gmail and Calendar through a local connector, writes a fresh overview of what\u2019s ahead for the next seven days every time the app is opened, and parks drafted replies in Compose \u2014 you review and press Send. Sending mail, applying calendar proposals, and editing or deleting events are left to you; the skill's instructions, a hook, and a token in the app's page keep Claude from them."
-    },
-    {
-      "name": "tutor",
-      "source": "./plugins/tutor",
-      "description": "Build and edit voice whiteboard tutors for a topic you teach, from your slides, notebooks, or code. A tutor talks, writes on a board with a hand and a marker, shows a face that mouths its words, and checks answers with tools; students can interrupt it at any point. /tutor:create clones the tutor-starter repo, builds the tutor, and stops for your approval at a review page (each module's teaching script by topic, which you can edit), a local try, evals, and the deploy. /tutor:edit opens a preview where you play the tutor and save notes (analogies, examples, how explanations are given), which Claude applies at once. /tutor:help explains the plugin and where to start. Needs an Anthropic API key to run a tutor."
     },
     {
       "name": "valuation",
