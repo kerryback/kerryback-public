@@ -73,10 +73,13 @@ supporting/relevant papers.
      confirm it really is a PDF before ingesting (the file starts with `%PDF`).
   3. Ingest into the existing record so no duplicate is created:
      `"$LITDB_PY" -m litdb ingest-pdf --paper <id> --file <path>`, then `embed`.
-  4. If no free copy exists, say the paper is paywalled and ask the user to download
-     it through their library login; once the file is on disk, ingest it the same
-     way. Never present a paywalled paper as unavailable without checking for a free
-     copy first.
+  4. If no free copy exists, say the paper is paywalled and get it through the
+     user's library login: follow "Paywalled papers: the user's library login" in
+     SKILL.md (you open the library in the browser tool, the user signs in, you
+     download the published PDF). If you have no browser tool, ask the user to
+     download it themselves. Once the file is on disk, ingest it the same way. Never
+     present a paywalled paper as unavailable without checking for a free copy
+     first.
 - Always leave a paper with an abstract, even when the PDF is out of reach. A record
   with no abstract and no full text is indexed on its title alone --- it will not
   come back from a semantic search, so for practical purposes the user does not have

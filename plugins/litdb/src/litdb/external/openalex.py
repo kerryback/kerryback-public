@@ -42,6 +42,34 @@ def _basename_id(url: Optional[str]) -> Optional[str]:
     return url.rstrip("/").split("/")[-1]
 
 
+# OpenAlex / Crossref work type -> BibTeX entry type.
+_ENTRY_TYPE = {
+    "journal-article": "article", "article": "article", "review": "article",
+    "book": "book", "monograph": "book", "edited-book": "book", "reference-book": "book",
+    "book-chapter": "incollection", "book-section": "incollection", "book-part": "incollection",
+    "proceedings-article": "inproceedings",
+    "posted-content": "unpublished", "preprint": "unpublished",
+    "report": "techreport", "dissertation": "phdthesis",
+}
+
+
+def _bib(work: dict) -> dict:
+    """Bibliographic detail for export-bib: entry type, volume, number, pages."""
+    bib: dict = {}
+    etype = _ENTRY_TYPE.get(work.get("type_crossref") or "") or _ENTRY_TYPE.get(work.get("type") or "")
+    if etype:
+        bib["entry_type"] = etype
+    biblio = work.get("biblio") or {}
+    if biblio.get("volume"):
+        bib["volume"] = str(biblio["volume"])
+    if biblio.get("issue"):
+        bib["number"] = str(biblio["issue"])
+    first, last = biblio.get("first_page"), biblio.get("last_page")
+    if first:
+        bib["pages"] = f"{first}-{last}" if last and last != first else str(first)
+    return bib
+
+
 def _normalize(work: dict) -> dict:
     authors = [
         a.get("author", {}).get("display_name")
@@ -62,6 +90,7 @@ def _normalize(work: dict) -> dict:
         "keywords": concepts,
         "keyword_source": "openalex",
         "extra": json.dumps({"cited_by_count": work.get("cited_by_count")}),
+        "bib": _bib(work),
     }
 
 

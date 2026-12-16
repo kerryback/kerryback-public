@@ -132,6 +132,7 @@ Fixing up records
 | Command | Purpose |
 |---|---|
 | `update ID [--doi] [--citation-key] [--title] [--authors] [--year] [--venue] …` | correct a paper's details in place (keeps its full text) |
+| `update ID [--entry-type] [--volume] [--number] [--pages] [--publisher] [--booktitle] [--editor] [--series] [--note] …` | set the bibliographic detail `export-bib` writes (entry type, volume, pages, publisher, …) |
 | `merge --keep K --dupe D` | combine two records for the same paper into one |
 | `delete ID` | remove a paper and everything attached to it |
 
@@ -139,7 +140,8 @@ Citing and Zotero
 
 | Command | Purpose |
 |---|---|
-| `export-bib [--out FILE] [--status S] [--ids …]` | write a `.bib` bibliography for the library or a subset |
+| `export-bib [--out FILE] [--project NAME] [--status S] [--ids …]` | write a `.bib` bibliography for the library, a project, or a subset, with the right entry type (`@book`, `@incollection`, …) and volume, pages and publisher |
+| `bib-fetch --project NAME \| --ids … \| --all [--force]` | fill each paper's bibliographic detail from Crossref by DOI |
 | `sync-zotero` | pull new papers from Zotero (import + read PDFs + index) |
 | `push-zotero [--ids …] [--dry-run] [--force]` | add papers to Zotero (skips ones already sent) |
 | `migrate-to-zotero [--dry-run]` | move your whole library into Zotero and switch to Zotero mode |

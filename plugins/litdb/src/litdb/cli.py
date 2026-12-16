@@ -22,8 +22,9 @@ from . import discovery
 from . import citegraph
 from . import scanner
 from . import pdf as pdfmod
+from . import bibtex
 from .ingest import zotero, betterbibtex
-from .external import openalex, semanticscholar
+from .external import openalex, semanticscholar, crossref
 from .embeddings import registry
 
 
@@ -281,13 +282,15 @@ def cmd_update(args) -> int:
     conn = db.connect()
     db.init_db(conn)
     fields = {}
-    for col in db.UPDATABLE_FIELDS:
+    for col in (*db.UPDATABLE_FIELDS, *bibtex.BIB_FIELDS):
         val = getattr(args, col, None)
         if val is not None:
             fields[col] = val
     if not fields:
         _out({"error": "provide at least one field to update (e.g. --doi, --citation-key, "
-                       "--title, --authors, --year, --venue, --openalex-id)"}, args.human)
+                       "--title, --authors, --year, --venue, --openalex-id, or a "
+                       "bibliographic field such as --entry-type, --volume, --pages, "
+                       "--publisher)"}, args.human)
         return 1
     try:
         updated = db.update_paper(conn, args.id, fields)
@@ -372,8 +375,63 @@ def cmd_import_doi(args) -> int:
     result = discovery.import_records(conn, [rec])
     pid = db.find_paper_by_ids(conn, doi=rec.get("doi"), openalex_id=rec.get("openalex_id"),
                                s2_id=rec.get("s2_id"))
+    # Crossref is the registry of record for how a work is cited. For a new
+    # paper its fields replace the importer's; for one already held they only
+    # fill gaps. Best effort: the import stands if Crossref cannot be reached.
+    if pid and rec.get("doi"):
+        try:
+            cr = crossref.bib_by_doi(rec["doi"], mailto=ext.get("openalex_mailto", ""),
+                                     timeout=ext.get("timeout", 20))
+            if cr:
+                db.merge_bib(conn, pid, cr, overwrite=bool(result.get("created")))
+                conn.commit()
+        except (RuntimeError, ConnectionError, ValueError):
+            pass
     _out({"imported": result, "paper_id": pid, "title": rec.get("title")}, args.human)
     return 0
+
+
+def cmd_bib_fetch(args) -> int:
+    """Fill papers' bibliographic fields (entry type, volume, number, pages,
+    publisher, book title, editor, series) from Crossref, by DOI."""
+    conn = db.connect()
+    db.init_db(conn)
+    ext = config.load_config().get("external", {})
+    if args.project:
+        if not db.project_members(conn, args.project):
+            _out({"error": f"no items tagged with project {args.project!r}"}, args.human)
+            return 1
+        recs = db.papers_for_export(conn, ids=args.ids, project=args.project)
+    elif args.ids or args.all:
+        recs = db.papers_for_export(conn, ids=args.ids)
+    else:
+        _out({"error": "provide --ids, --project NAME, or --all"}, args.human)
+        return 1
+    filled, unchanged, no_doi, not_in_crossref, errors = [], [], [], [], []
+    for r in recs:
+        if not r.get("doi"):
+            no_doi.append(r["id"])
+            continue
+        try:
+            cr = crossref.bib_by_doi(r["doi"], mailto=ext.get("openalex_mailto", ""),
+                                     timeout=ext.get("timeout", 20))
+        except (RuntimeError, ConnectionError) as exc:
+            errors.append({"id": r["id"], "error": str(exc)})
+            continue
+        if not cr:
+            not_in_crossref.append(r["id"])
+            continue
+        before = dict(r["bib"])
+        after = db.merge_bib(conn, r["id"], cr, overwrite=args.force)
+        (filled if after != before else unchanged).append(r["id"])
+    conn.commit()
+    out = {"ok": not errors, "papers": len(recs), "filled": len(filled),
+           "unchanged": len(unchanged), "no_doi": no_doi,
+           "not_in_crossref": not_in_crossref}
+    if errors:
+        out["errors"] = errors
+    _out(out, args.human)
+    return 0 if not errors else 1
 
 
 def _ingest_one_pdf(conn, cfg, paper_id, file_path):
@@ -618,28 +676,13 @@ def _fallback_citekey(rec: dict) -> str:
     return f"{surname}{yr}{kw}" or "ref"
 
 
-def _bibtex_entry(rec: dict, key: str) -> str:
-    authors = " and ".join(a.strip() for a in (rec.get("authors") or "").split(";") if a.strip())
-    etype = "article" if (rec.get("venue") and rec.get("year")) else "misc"
-    fields = []
-    if authors:
-        fields.append(("author", authors))
-    if rec.get("title"):
-        fields.append(("title", rec["title"]))
-    if rec.get("venue"):
-        fields.append(("journal", rec["venue"]))
-    if rec.get("year"):
-        fields.append(("year", str(rec["year"])))
-    if rec.get("doi"):
-        fields.append(("doi", rec["doi"]))
-    body = ",\n".join(f"  {k} = {{{v}}}" for k, v in fields)
-    return f"@{etype}{{{key},\n{body}\n}}"
-
-
 def cmd_export_bib(args) -> int:
     conn = db.connect()
     db.init_db(conn)
-    recs = db.papers_for_export(conn, ids=args.ids, reading_status=args.status)
+    if args.project and not db.project_members(conn, args.project):
+        print(f"warning: no items tagged with project {args.project!r}", file=sys.stderr)
+    recs = db.papers_for_export(conn, ids=args.ids, reading_status=args.status,
+                                project=args.project)
     # Resolve keys, disambiguating collisions with a/b/c suffixes so the .bib is valid.
     base = [(r, r.get("citation_key") or _fallback_citekey(r)) for r in recs]
     counts, seen, resolved = {}, {}, []
@@ -651,7 +694,7 @@ def cmd_export_bib(args) -> int:
             seen[k] = i + 1
             k = k + chr(ord("a") + i)
         resolved.append((r, k))
-    text = "\n\n".join(_bibtex_entry(r, k) for r, k in resolved) + ("\n" if resolved else "")
+    text = "\n\n".join(bibtex.entry(r, k) for r, k in resolved) + ("\n" if resolved else "")
     no_key = sum(1 for r in recs if not r.get("citation_key"))
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
@@ -1032,6 +1075,20 @@ def build_parser() -> argparse.ArgumentParser:
     up.add_argument("--venue")
     up.add_argument("--abstract")
     up.add_argument("--extra")
+    # Bibliographic detail for export-bib; an empty string ("") removes a field.
+    up.add_argument("--entry-type", dest="entry_type", choices=list(bibtex.ENTRY_TYPES),
+                    help="BibTeX entry type written by export-bib")
+    up.add_argument("--volume")
+    up.add_argument("--number", help="issue number")
+    up.add_argument("--pages", help="page range, e.g. 435-472")
+    up.add_argument("--publisher")
+    up.add_argument("--booktitle", help="the book or proceedings a chapter or paper is in")
+    up.add_argument("--editor", help='editors, joined by " and "')
+    up.add_argument("--series")
+    up.add_argument("--edition")
+    up.add_argument("--address")
+    up.add_argument("--institution", help="institution (report) or school (thesis)")
+    up.add_argument("--note", help="note field; for a working paper, e.g. 'Working paper, SSRN 1234567'")
     up.set_defaults(func=cmd_update)
 
     mg = add("merge", help="absorb one paper into another (move full text + links, then delete the dupe)")
@@ -1091,7 +1148,16 @@ def build_parser() -> argparse.ArgumentParser:
     xb.add_argument("--status", choices=list(db.READING_STATUSES),
                     help="only papers with this reading status")
     xb.add_argument("--ids", type=int, nargs="*", help="only these paper ids")
+    xb.add_argument("--project", metavar="NAME", help="only papers tagged with this project")
     xb.set_defaults(func=cmd_export_bib)
+
+    bf = add("bib-fetch", help="fill bibliographic fields (entry type, volume, pages, publisher, ...) from Crossref")
+    bf.add_argument("--ids", type=int, nargs="*", help="only these paper ids")
+    bf.add_argument("--project", metavar="NAME", help="only papers tagged with this project")
+    bf.add_argument("--all", action="store_true", help="every paper that has a DOI")
+    bf.add_argument("--force", action="store_true",
+                    help="replace stored fields with Crossref's (default: fill empty fields only)")
+    bf.set_defaults(func=cmd_bib_fetch)
 
     sk = add("s2-key", help="store/check the Semantic Scholar API key (enables --source s2/both)")
     sk.add_argument("action", nargs="?", choices=["status", "set", "clear"], default="status",

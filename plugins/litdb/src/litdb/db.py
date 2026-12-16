@@ -13,14 +13,16 @@ Design notes:
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import sqlite3
 from pathlib import Path
 from typing import Iterable
 
 from . import config
+from .bibtex import BIB_FIELDS, ENTRY_TYPES
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -41,6 +43,7 @@ CREATE TABLE IF NOT EXISTS paper (
     venue          TEXT,
     abstract       TEXT,
     extra          TEXT,
+    bib            TEXT,   -- JSON: BibTeX entry type, volume, number, pages, publisher, booktitle, ...
     -- reading / screening workflow (triage from abstracts)
     reading_status TEXT NOT NULL DEFAULT 'unseen',  -- unseen|screened|to_read|reading|read|rejected
     priority       INTEGER,
@@ -224,6 +227,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE paper ADD COLUMN citation_key TEXT")
     if "zotero_pushed_at" not in cols:
         conn.execute("ALTER TABLE paper ADD COLUMN zotero_pushed_at TEXT")
+    if "bib" not in cols:
+        conn.execute("ALTER TABLE paper ADD COLUMN bib TEXT")
     ccols = {r["name"] for r in conn.execute("PRAGMA table_info(chunk)").fetchall()}
     for col, ddl in (("kind", "kind TEXT NOT NULL DEFAULT 'abstract'"),
                      ("page", "page INTEGER"), ("section", "section TEXT")):
@@ -436,6 +441,57 @@ def paper_keyword_terms(conn: sqlite3.Connection, paper_id: int) -> list[str]:
     ]
 
 
+def load_bib(raw) -> dict:
+    """Decode a paper's stored ``bib`` JSON to a dict ({} when empty or unreadable)."""
+    if not raw:
+        return {}
+    if isinstance(raw, dict):
+        return raw
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def merge_bib(conn: sqlite3.Connection, paper_id: int, incoming: dict, *,
+              overwrite: bool = False) -> dict:
+    """Merge bibliographic fields into a paper's ``bib`` record.
+
+    The record holds what a BibTeX entry needs beyond title/authors/year/venue:
+    ``entry_type`` and the other fields in ``BIB_FIELDS``. By default an incoming
+    value only fills a field that is empty, so a re-import never erases a
+    correction. With ``overwrite`` an incoming value replaces the stored one and
+    an empty string removes the field. Unknown keys are ignored. Returns the
+    merged record. Raises ValueError for an entry type BibTeX does not have.
+    """
+    row = conn.execute("SELECT bib FROM paper WHERE id=?", (paper_id,)).fetchone()
+    if row is None:
+        return {}
+    bib = load_bib(row["bib"])
+    for key in BIB_FIELDS:
+        if key not in incoming:
+            continue
+        value = incoming[key]
+        value = "" if value is None else str(value).strip()
+        if key == "entry_type" and value:
+            value = value.lower()
+            if value not in ENTRY_TYPES:
+                raise ValueError(
+                    f"entry_type {value!r} is not one of {', '.join(ENTRY_TYPES)}")
+        if not value:
+            if overwrite:
+                bib.pop(key, None)
+            continue
+        if overwrite or not bib.get(key):
+            bib[key] = value
+    conn.execute(
+        "UPDATE paper SET bib=?, updated_at=datetime('now') WHERE id=?",
+        (json.dumps(bib, ensure_ascii=False) if bib else None, paper_id),
+    )
+    return bib
+
+
 def upsert_paper(conn: sqlite3.Connection, rec: dict) -> tuple[int, bool]:
     """Insert or update a paper, matching on DOI then zotero_key.
 
@@ -490,6 +546,10 @@ def upsert_paper(conn: sqlite3.Connection, rec: dict) -> tuple[int, bool]:
                 (*updates.values(), pid),
             )
         created = False
+
+    if rec.get("bib"):
+        # Fills empty bib fields only: an import never overwrites a correction.
+        merge_bib(conn, pid, load_bib(rec["bib"]))
 
     if rec.get("keywords"):
         add_keywords(conn, pid, rec["keywords"], rec.get("keyword_source", "author"))
@@ -564,6 +624,9 @@ def update_paper(conn: sqlite3.Connection, paper_id: int, fields: dict) -> dict 
             f"UPDATE paper SET {sets}, updated_at=datetime('now') WHERE id=?",
             (*updates.values(), paper_id),
         )
+    bib_updates = {k: fields[k] for k in BIB_FIELDS if k in fields}
+    if bib_updates:
+        merge_bib(conn, paper_id, bib_updates, overwrite=True)
     row = conn.execute("SELECT title, abstract FROM paper WHERE id=?", (paper_id,)).fetchone()
     terms = paper_keyword_terms(conn, paper_id)
     reindex_owner(conn, "paper", paper_id, _paper_text(row["title"], row["abstract"], terms))
@@ -632,6 +695,8 @@ def merge_papers(conn: sqlite3.Connection, keep_id: int, dupe_id: int) -> dict |
             f"UPDATE paper SET {sets}, updated_at=datetime('now') WHERE id=?",
             (*enriched.values(), keep_id),
         )
+
+    merge_bib(conn, keep_id, load_bib(dupe["bib"]))  # fill keep's empty bib fields
 
     row = conn.execute("SELECT title, abstract FROM paper WHERE id=?", (keep_id,)).fetchone()
     terms = paper_keyword_terms(conn, keep_id)
@@ -712,10 +777,19 @@ def list_papers(
 
 
 def papers_for_export(conn: sqlite3.Connection, *, ids=None,
-                      reading_status: str | None = None) -> list[dict]:
-    """Rows needed to emit BibTeX: id, citation_key, doi, title, authors, year, venue."""
-    sql = "SELECT id, citation_key, doi, title, authors, year, venue FROM paper"
+                      reading_status: str | None = None,
+                      project: str | None = None) -> list[dict]:
+    """Rows needed to emit BibTeX: id, citation_key, doi, title, authors, year,
+    venue, and the decoded ``bib`` record. ``project`` keeps only the papers
+    tagged with that project."""
+    sql = "SELECT id, citation_key, doi, title, authors, year, venue, bib FROM paper"
     clauses, params = [], []
+    if project is not None:
+        members = [oid for otype, oid in project_members(conn, project) if otype == "paper"]
+        if not members:
+            return []
+        clauses.append(f"id IN ({','.join(['?'] * len(members))})")
+        params += members
     if ids:
         clauses.append(f"id IN ({','.join(['?'] * len(ids))})")
         params += list(ids)
@@ -725,7 +799,10 @@ def papers_for_export(conn: sqlite3.Connection, *, ids=None,
     if clauses:
         sql += " WHERE " + " AND ".join(clauses)
     sql += " ORDER BY (authors IS NULL), authors, year"
-    return [dict(r) for r in conn.execute(sql, params).fetchall()]
+    rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+    for r in rows:
+        r["bib"] = load_bib(r.get("bib"))
+    return rows
 
 
 def papers_for_push(conn: sqlite3.Connection, *, ids=None,
@@ -783,6 +860,7 @@ def get_paper(conn: sqlite3.Connection, paper_id: int) -> dict | None:
     if row is None:
         return None
     d = dict(row)
+    d["bib"] = load_bib(d.get("bib"))
     d["location"] = paper_location(conn, paper_id)
     d["keywords"] = paper_keyword_terms(conn, paper_id)
     d["notes"] = [
