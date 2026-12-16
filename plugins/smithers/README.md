@@ -80,6 +80,14 @@ tasks there, change a title, a due date, or a category, or delete a task. Only
 you complete, edit, or delete a task. Each email is turned into tasks once, so a
 task you delete does not come back.
 
+The briefing also says what your collaborators committed to the GitHub
+repositories you share, since the last briefing on an earlier day. Smithers finds
+those repositories itself: any you can reach that has another collaborator and
+was pushed to since then. It covers every branch, leaves out your own commits,
+and condenses the commit messages; it does not read the changes. It uses your
+GitHub login, from `GH_TOKEN`, `GITHUB_TOKEN`, or the `gh` command-line tool, and
+only reads. Without a login, the briefing leaves this part out.
+
 "Draft a reply to Dana" writes into Compose. You open it, change what you want,
 and send it yourself. "What am I walking into with the 2pm" reads the thread
 history behind a meeting and tells you.
@@ -109,3 +117,5 @@ morning briefing.
 
 Everything is local: `~/.smithers` holds the state and the Google tokens. Nothing
 is uploaded anywhere beyond the Google APIs your own account already talks to.
+The check for collaborators' commits reads from GitHub and sends nothing but your
+login there.

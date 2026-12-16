@@ -9,7 +9,7 @@ import asyncio
 import mimetypes
 import html as html_module
 from collections import defaultdict
-from datetime import date as date_cls, datetime as dt_cls
+from datetime import date as date_cls, datetime as dt_cls, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -18,6 +18,8 @@ from pydantic import BaseModel
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 from dotenv import load_dotenv
+
+import github_commits
 
 try:
     import anthropic
@@ -67,6 +69,7 @@ PROPOSALS_FILE = DATA_DIR / "proposals.json"
 BRIEFING_JSON = DATA_DIR / "briefing.json"
 BANNER_PATH = DATA_DIR / "smithers.webp"  # optional, the user's own
 CONFIG_FILE = DATA_DIR / "config.json"
+GITHUB_STATE_FILE = DATA_DIR / "github_state.json"   # what the briefings have covered
 MAX_DRAFTS = 50            # keep the Compose tab from growing without bound
 TASK_CATEGORIES = ("teaching", "research", "admin", "personal")
 DEFAULT_TASK_CATEGORY = "admin"
@@ -293,6 +296,33 @@ def _briefing_is_stale() -> bool:
         return dt_cls.fromisoformat(_briefing_generated_at).date() != date_cls.today()
     except ValueError:
         return True
+
+
+# --- Collaborators' commits (the window the briefings have covered) -----------
+#
+# A check is held here until a briefing is published, and only then written to
+# disk.  So a check that no briefing followed, or one GitHub cut short, leaves
+# the window where it was, and the next briefing covers that time again.
+_github_pending: dict | None = None
+GITHUB_PENDING_TTL = timedelta(hours=1)
+
+
+def _load_github_state() -> dict:
+    try:
+        data = json.loads(GITHUB_STATE_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_github_window() -> None:
+    global _github_pending
+    pending, _github_pending = _github_pending, None
+    if not pending:
+        return
+    age = dt_cls.now(timezone.utc) - dt_cls.fromisoformat(pending["checked_at"])
+    if age < GITHUB_PENDING_TTL:
+        GITHUB_STATE_FILE.write_text(json.dumps(pending, indent=2), encoding="utf-8")
 
 
 # --- Connector access (the app is itself an MCP client of the connector) -----
@@ -638,6 +668,7 @@ async def publish_briefing(payload: BriefingPayload):
                       else f"<div class='card'>{html_module.escape(reply)}</div>")
     _briefing_generated_at = _save_briefing(_briefing_html)
     _briefing_requested_at = None          # the open request is answered
+    _save_github_window()
     return {"status": "published", "generated_at": _briefing_generated_at}
 
 
@@ -660,6 +691,29 @@ async def request_briefing_refresh():
     _briefing_requested_at = dt_cls.now().isoformat(timespec="seconds")
     return {"status": "requested", "requested_at": _briefing_requested_at,
             "generated_at": _briefing_generated_at, "stale": _briefing_is_stale()}
+
+
+@app.get("/api/github/commits")
+async def collaborator_commits():
+    """Commits that other people pushed to the repositories the user shares,
+    since the last briefing on an earlier day. Reads GitHub; changes nothing
+    there. A GitHub failure comes back as `error`, so the briefing can say so."""
+    global _github_pending
+    token = await asyncio.to_thread(github_commits.find_token)
+    if not token:
+        return {"configured": False}
+    now = dt_cls.now(timezone.utc)
+    since = github_commits.window_start(_load_github_state(), now)
+    window = {"since": since.isoformat(), "checked_at": now.isoformat()}
+    _github_pending = None
+    try:
+        found = await asyncio.to_thread(
+            github_commits.collect, github_commits.Api(token), since, MY_EMAILS)
+    except github_commits.GitHubError as e:
+        return {"configured": True, **window, "error": str(e), "repos": []}
+    if not found["incomplete"]:
+        _github_pending = window
+    return {"configured": True, **window, **found}
 
 
 @app.get("/api/tasks")
