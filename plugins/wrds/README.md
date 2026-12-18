@@ -9,10 +9,10 @@ skill whenever a task pulls or constructs market/accounting data from WRDS.
 
 ## What it covers (`skills/wrds/SKILL.md`)
 
-- Connecting to WRDS non-interactively — SQLAlchemy over psycopg2, letting libpq
-  read `~/.pgpass`. This avoids the Duo push that `wrds.Connection()` triggers and
-  the "Loading library list" step it runs on every connect, so unattended builds
-  neither hang nor wait on a phone. Resolve the username at runtime
+- Connecting to WRDS in a script — SQLAlchemy over psycopg2, letting libpq
+  read `~/.pgpass`. This avoids the "Loading library list" step that
+  `wrds.Connection()` runs on every connect. WRDS requires two-factor
+  authentication. Resolve the username at runtime
   (`$WRDS_USER` → `~/.wrds` → `~/.pgpass` field 4); resolver at
   `skills/wrds/wrds_username.py`. The `wrds` package is still what creates
   `~/.pgpass` and is still the nicer way to browse tables while exploring.

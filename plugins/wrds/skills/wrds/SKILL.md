@@ -1,6 +1,6 @@
 ---
 name: wrds
-description: Build empirical asset-pricing samples from WRDS (CRSP v2/Compustat) and Open Source Asset Pricing, with vetted Python building blocks in wrds_build.py. Use whenever a task pulls or constructs market/accounting data from WRDS — connecting non-interactively, installing the wrds package without breaking pandas, CRSP v2/CIZ table conventions, the window-join trap that silently deletes delisting months, market cap across share classes (permco), the CRSP-Compustat link, firm age, and the field-level standards (delisting, survivorship, microcaps, overlapping-return standard errors) and pitfalls (OpenAP signed-vs-raw, char-panel vs. portfolio-returns) that get asset-pricing papers rejected. Always puts the choices to the user rather than picking silently: wherever the three reference conventions (Ken French, Drechsler's WRDS script, OpenAP) disagree — preferred-stock valuation, the shareholders'-equity cascade, whether negative book equity is dropped, and accounting-to-month alignment — plus the 4- vs 6-month reporting lag.
+description: Build empirical asset-pricing samples from WRDS (CRSP v2/Compustat) and Open Source Asset Pricing, with vetted Python building blocks in wrds_build.py. Use whenever a task pulls or constructs market/accounting data from WRDS — connecting from a script, installing the wrds package without breaking pandas, CRSP v2/CIZ table conventions, the window-join trap that silently deletes delisting months, market cap across share classes (permco), the CRSP-Compustat link, firm age, and the field-level standards (delisting, survivorship, microcaps, overlapping-return standard errors) and pitfalls (OpenAP signed-vs-raw, char-panel vs. portfolio-returns) that get asset-pricing papers rejected. Always puts the choices to the user rather than picking silently: wherever the three reference conventions (Ken French, Drechsler's WRDS script, OpenAP) disagree — preferred-stock valuation, the shareholders'-equity cascade, whether negative book equity is dropped, and accounting-to-month alignment — plus the 4- vs 6-month reporting lag.
 ---
 
 # wrds — building asset-pricing data from WRDS and OpenAP
@@ -119,7 +119,13 @@ supply their own lag through the June/December structure, so passing
 `convention`. Both choices are stamped on the returned frame's `.attrs`. State
 them in the paper.
 
-## Connecting to WRDS non-interactively (or an unattended run HANGS or 2FAs)
+## WRDS requires two-factor authentication — never test the connection
+WRDS requires two-factor authentication. Never test the connection unless the
+user tells you to. A connection test is any connection made only to learn
+whether the login works: a `select 1`, a `wrds.Connection()`, a probe of the
+port. Connect only to run a pull that the task needs.
+
+## Connecting to WRDS in a script
 For any SCRIPTED pull, connect with SQLAlchemy over psycopg2 and let libpq read
 `~/.pgpass`. Do NOT use `wrds.Connection()` in a pipeline.
 
@@ -138,10 +144,7 @@ port, database and user in the URL. Still resolve the username rather than
 hardcoding it — same rule as before, `$WRDS_USER` → `~/.wrds` → `~/.pgpass`
 field 4 — so the script works for anyone.
 
-WHY THIS AND NOT `wrds.Connection()`. Three reasons, all measured:
-- **2FA.** The wrds library's own connection path triggers a Duo push. The
-  libpq/`.pgpass` route does not — it authenticates straight through. An
-  unattended run that fires a Duo prompt at 3am is a failed run.
+WHY THIS AND NOT `wrds.Connection()`. Two reasons, both measured:
 - **Speed.** `wrds.Connection()` runs a "Loading library list" step on EVERY
   connect. The engine above is ready in about a second.
 - **It is a real SQLAlchemy engine**, so `pandas.read_sql` takes it without the
@@ -150,8 +153,7 @@ WHY THIS AND NOT `wrds.Connection()`. Three reasons, all measured:
 WHAT THE `wrds` LIBRARY IS STILL FOR. It is not redundant — it is just the wrong
 tool inside a pipeline:
 - **Creating `~/.pgpass` in the first place.** `wrds.Connection().create_pgpass_file()`
-  is the bootstrap, and that one-time step is where the 2FA approval belongs.
-  Everything above assumes the file already exists.
+  is the bootstrap. Everything above assumes the file already exists.
 - **Discovery while you are still exploring**: `list_libraries()`, `list_tables()`,
   `describe_table()`. `list_libraries()` in particular reflects what your account
   can actually reach, not merely what exists.

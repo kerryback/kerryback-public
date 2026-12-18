@@ -240,7 +240,7 @@ def wrds_username() -> str:
 
 
 def connect():
-    """Open a WRDS connection non-interactively."""
+    """Open a WRDS connection without a prompt for the user name."""
     import wrds
 
     return wrds.Connection(wrds_username=wrds_username())
