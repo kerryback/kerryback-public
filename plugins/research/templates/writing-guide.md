@@ -147,7 +147,8 @@ seamless, powerful, vibrant, crucial, pivotal, notable, comprehensive,
 multifaceted, groundbreaking, rich (history), very, extremely, incredibly,
 truly.
 
-**Filler openers**: "It's worth noting that," "It is important to note that," "At
+**Filler openers**: "It's worth noting that," "It is important to note that,"
+"Needless to say," "Interestingly," "At
 its core," "In today's world," "In recent years," "When it comes to," "A comment
 is in order," "It is easy to show that" (if it is easy, show it), "An important
 question in the literature is."
@@ -282,13 +283,42 @@ number of clauses. Read each one and ask whether it means what it says.
 
 Search for "that" and delete everything before it where you can.
 
+Name the actor and the object of every important verb. An agentless passive
+hides who does what, and an ambiguous pronoun hides to what. Each "this," "it,"
+"they" or "which" must have exactly one possible referent.
+
+> Bad: "This leads to an increase, which affects it later."
+>
+> Good: "The fund's sale increases dealer inventory; the dealer may then lower
+> its bid."
+
 ## Word choice
 - Simple: "use" not "utilize," "but" not "however," "so" not "consequently."
+- Short, ordinary verbs for the core actions. Do not bury the action in a noun
+  ("engage in the liquidation of," "conduct an analysis of," "make an
+  adjustment to"). Bad: "Mutual funds engage in the liquidation of fixed-income
+  assets." Good: "Mutual funds sell bonds."
 - Concrete: "people" not "agents," "workers" not "labor market participants."
 - No adjectives describing your own work: not "striking results," not "very
-  significant."
+  significant," not "highly novel." Self-congratulation is throat-clearing.
 - No double adjectives: not "very novel."
 - Clothe the naked "this": "This regression shows…", never "This shows…".
+
+## Terms and definitions
+- Define every term when the reader first needs it, not before and not later.
+  Do not introduce an actor, variable, index or acronym without saying what it
+  is. An expert in finance is not an expert in your paper.
+- Define terms operationally, not just nominally: say how the reader would tell
+  whether a case qualifies. Good: "A fund–insurer pair is related when both
+  portfolios are managed by the same external adviser at the time of the
+  trade."
+- One concept, one name, kept throughout. Do not vary terminology for style. A
+  reader who meets "related pairs," then "affiliated pairs," then "connected
+  funds" assumes three different things. In technical prose, repetition is
+  often a virtue.
+- Introduce notation by its economic meaning, and give each object one symbol.
+  Good: "Let xₜ denote earnings realized at date t, and Fₜ₋₁xₜ the forecast of
+  those earnings formed at t−1."
 
 ## Voice and perspective
 - "I" for single-authored papers, never the royal "we."
@@ -330,7 +360,13 @@ documentation, simple algebra, extended references.
 - Subscripts on all variables (i, j, k), smallest unit to largest.
 
 ## Paragraphs
-One idea each, topic sentence first, flowing logically into the next.
+Give each paragraph one job. A paragraph poses a question, states a fact,
+defines a term, explains a mechanism, reports evidence, qualifies a claim, or
+makes a transition. Its first sentence normally reveals which, and each
+paragraph flows logically into the next.
+
+Test every sentence for necessity. If deleting it loses no information,
+distinction, transition, intuition or qualification, delete it.
 
 Minimize narrative forward references ("As we will see in Table 6") and backward
 ones ("Recall from Section 2 that…"). They usually signal material in the wrong
@@ -1269,6 +1305,8 @@ Then the substance:
 - [ ] Abstract under 150 words and concrete
 - [ ] Paper within the target journal's length
 - [ ] All Greek letters and notation defined by name
+- [ ] Every term, actor, index and acronym defined where first needed, and
+      each concept called by one name throughout
 - [ ] No "illustrative" empirical work
 - [ ] No abbreviated author names
 - [ ] Pre-trends shown visually for DiD; RD plot shown for RDD
