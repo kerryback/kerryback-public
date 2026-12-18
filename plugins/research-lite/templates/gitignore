@@ -1,0 +1,23 @@
+# Data never goes in git — it lives in the shared folder (@@DATA_LOCATION@@),
+# reached through $@@DATA_ENV@@. These patterns are a backstop; the rule is the
+# folder, not the extension.
+data/
+*.parquet
+*.csv
+!draft/**/*.csv
+*.pkl
+*.pickle
+*.feather
+*.h5
+*.hdf5
+*.dta
+*.sas7bdat
+*.zip
+*.npz
+*.npy
+
+# Environment and OS noise.
+.venv/
+.DS_Store
+__pycache__/
+*.pyc

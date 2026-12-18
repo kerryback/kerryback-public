@@ -1,0 +1,24 @@
+# Commit the curated memory; ignore raw model traffic and machine-local state.
+#
+# From logs/, one thing goes to git:
+#   runs.jsonl    the run records — provenance for every reported number
+#
+# Everything else here is working material, not memory. The style-capture
+# buffer lands here — style-observations.jsonl, style-prompts.json,
+# style-watermark — and stays local: those are the passages one coauthor was
+# corrected on.
+# What gets shared is the rule someone accepted, written into writing-guide.md
+# at the repo root, which IS committed.
+#
+# Note the rule shape: git cannot re-include a file whose parent DIRECTORY is
+# ignored, so this must be `*/logs/*` plus a negation, never `*/logs/`.
+*/logs/*
+!*/logs/runs.jsonl
+
+# Per-author runtime state: machine-local, and meaningless to anyone else.
+# `python` in particular holds an absolute venv path.
+*/run
+*/python
+
+# machine-local: this clone has been through onboarding
+*/onboarded

@@ -1,0 +1,14 @@
+# @@PROJECT@@ — Python dependencies
+#
+#   python3 -m venv .venv
+#   .venv/bin/pip install -r requirements.txt
+#
+# Pin exactly anything that touches a reported number: a different version can
+# move a result, and then two machines disagree for a reason that has nothing to
+# do with the code. Give a floor to tooling that does not.
+#
+# Moving a pin is a method-spec change: write a state entry.
+
+numpy
+pandas
+pyarrow
