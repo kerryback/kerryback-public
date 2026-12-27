@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "eia": {
+      "type": "http",
+      "url": "https://eia.kerryback.com/mcp"
+    }
+  }
+}
