@@ -1,0 +1,8 @@
+{
+  "name": "fred",
+  "version": "0.1.0",
+  "description": "U.S. economic and financial data from FRED, the St. Louis Fed's database: interest rates, inflation, GDP, jobs, exchange rates, commodity prices, and regional series. Connects Claude to a hosted server that searches FRED, fetches the series you ask for, and shows data as it was first published, before revisions.",
+  "author": {
+    "name": "Kerry Back"
+  }
+}

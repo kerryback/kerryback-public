@@ -1,8 +1,0 @@
-{
-  "name": "eia",
-  "version": "0.1.0",
-  "description": "U.S. energy data from the Energy Information Administration: electricity, petroleum, natural gas, coal, and the short-term and annual outlooks. Connects Claude to a hosted server that searches EIA's datasets, fetches the series you ask for, and runs SQL on the results.",
-  "author": {
-    "name": "Kerry Back"
-  }
-}

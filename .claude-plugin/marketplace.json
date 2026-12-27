@@ -3,7 +3,7 @@
   "owner": {
     "name": "Kerry Back"
   },
-  "description": "Public plugins: a reviewer for work Claude produced, a narrated-video builder for PDF and reveal.js slide decks, a personal literature knowledge base, free financial and economic data, U.S. energy data, WRDS research data, risk parity portfolios, a shared research repository, and an email and calendar desk.",
+  "description": "Public plugins: a reviewer for work Claude produced, a narrated-video builder for PDF and reveal.js slide decks, a personal literature knowledge base, free financial and economic data, FRED economic data through a hosted server, WRDS research data, risk parity portfolios, a shared research repository, and an email and calendar desk.",
   "plugins": [
     {
       "name": "critique",
@@ -56,9 +56,9 @@
       "description": "Two-stage DCF valuation, started with /valuation {ticker}. Runs unattended: fetches statements, 10-Ks, earnings releases and call transcripts from EDGAR and the Motley Fool (set SEC_USER_AGENT to your name and email), makes every judgment call itself and flags each one on the page for review, and builds a tabbed HTML page and an Excel workbook with live formulas. If ~/repos/homepage exists, it also publishes the page there by committing only its own files and pushing."
     },
     {
-      "name": "eia",
-      "source": "./plugins/eia",
-      "description": "U.S. energy data from the Energy Information Administration: electricity, petroleum, natural gas, coal, and the short-term and annual outlooks. Connects Claude to a hosted server that searches EIA's datasets, fetches the series you ask for, and runs SQL on the results."
+      "name": "fred",
+      "source": "./plugins/fred",
+      "description": "U.S. economic and financial data from FRED, the St. Louis Fed's database: interest rates, inflation, GDP, jobs, exchange rates, commodity prices, and regional series. Connects Claude to a hosted server that searches FRED, fetches the series you ask for, and shows data as it was first published, before revisions."
     }
   ]
 }

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "fred": {
+      "type": "http",
+      "url": "https://fred.kerryback.com/mcp"
+    }
+  }
+}
