@@ -3,7 +3,7 @@
   "owner": {
     "name": "Kerry Back"
   },
-  "description": "Public plugins: a reviewer for work Claude produced, a narrated-video builder for PDF and reveal.js slide decks, a personal literature knowledge base, free financial and economic data, WRDS research data, risk parity portfolios, a shared research repository, and an email and calendar desk.",
+  "description": "Public plugins: a reviewer for work Claude produced, a narrated-video builder for PDF and reveal.js slide decks, a personal literature knowledge base, WRDS research data, risk parity portfolios, a shared research repository, and an email and calendar desk.",
   "plugins": [
     {
       "name": "critique",
@@ -19,11 +19,6 @@
       "name": "litdb",
       "source": "./plugins/litdb",
       "description": "Personal literature + notes knowledge base: hybrid keyword+semantic search over your papers and notes, Zotero/Better BibTeX import, loose-PDF folder ingestion with full text, OpenAlex/Semantic Scholar discovery, and a citation graph. Local-first; the runtime installs into ~/.litdb on first use."
-    },
-    {
-      "name": "finance-data",
-      "source": "./plugins/finance-data",
-      "description": "Fetch free financial, market, and economic data (prices, fundamentals, SEC filings, macro series, asset-pricing factors) from Yahoo, Stooq, SEC EDGAR, FRED, Ken French, FinnHub, FMP, and US Treasury, and save it as CSV."
     },
     {
       "name": "wrds",
